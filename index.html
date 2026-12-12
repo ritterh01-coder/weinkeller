@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
-/* Weinkeller v2 (Sommelier): native Tabs Karte (Start) · Abend · Lokal · Entdecken · Profil · Keller.
+/* Weinkeller v2 (Sommelier): native Tabs Karte (Start, Land → Region → Wein) · Entdecken · Profil · Lokal · Keller (mit Abend).
    Sammlung, Weinradar und Detailseiten laufen weiter als Seiten im Rahmen (#blatt). */
 :root{--bg:#141917;--card:#1e2421;--card2:#252c28;--cream:#efe9dc;--muted:#b9b3a6;--soft:#d6d0c3;--wine:#7b1f2e;
   --gold:#e3c58f;--blue:#7fa7c9;--green:#9fd3a8;--red:#e59a8c;--line:#333c37;
@@ -86,22 +86,37 @@ h2{margin:10px 0 0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;c
 .zelle.luecke{border:1px dashed #5b665f;color:var(--muted)}
 .badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--gold)}
 .badge svg{width:12px;height:12px;fill:var(--gold)}
-.karte{border-radius:14px;overflow:hidden;background:#101412;margin:0 -2px}
+.zeile{all:unset;box-sizing:border-box;width:100%;background:var(--card);border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;cursor:pointer}
+.zeile:active{opacity:.7}
+.zeile .mitte{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.zeile .name{font-weight:600;font-size:15px;line-height:1.25}.zeile .info{font-size:12px;color:var(--muted)}
+.zeile .zahl{font-family:var(--display);font-size:26px;font-weight:600;line-height:1;text-align:right;flex:none}
+.zeile .zahl small{display:block;font-family:var(--body);font-size:10px;color:var(--muted);font-weight:500;margin-top:2px}
+.kopfz{display:flex;align-items:baseline;gap:10px}
+.lname2{font-family:var(--display);font-weight:600;font-size:24px;line-height:1;flex:1}
+.pfeil{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2;flex:none}
+.zurueckchip{align-self:flex-start;display:inline-flex;align-items:center;gap:2px;padding:0 14px 0 8px;margin-bottom:-4px}
+.zurueckchip svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2}
+.mini{width:58px;height:76px;border-radius:10px;object-fit:cover;flex:none;background:var(--card2);opacity:.35;transition:opacity .25s}
+.mini.da{opacity:1}.mini.weg{opacity:.15}
+.fotos{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:0 18px;scrollbar-width:none}
+.fotos::-webkit-scrollbar{display:none}
+.fotobox{flex:none;width:72%;max-height:56vh;aspect-ratio:3/4;border-radius:18px;overflow:hidden;background:var(--card);scroll-snap-align:center}
+.fotos{justify-content:flex-start}.fotos .fotobox:only-child{width:auto;height:56vh;margin:0 auto}
+.fotobox img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}.fotobox img.da{opacity:1}
+.notekreis{flex:none;width:76px;height:76px;border-radius:38px;background:var(--wine);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.notekreis b{font-family:var(--display);font-size:32px;line-height:1}.notekreis span{font-size:9px;color:#f3d9c4;text-transform:uppercase;letter-spacing:.06em}
+.legende{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--soft)}
+.legende i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.zweck{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:10px;background:#2a2519;color:var(--gold)}
+.farbband{display:flex;height:7px;border-radius:4px;overflow:hidden;gap:2px}
+.karte{border-radius:14px;overflow:hidden;background:#141a17;margin:0 -2px}
 .karte svg{display:block;width:100%;height:auto}
-.karte .meer{fill:#101412}.karte .land{fill:#1b211e;stroke:#333c37;stroke-linejoin:round}.karte .land.on{fill:#2c3528}
-.karte .blase circle{fill:rgba(227,197,143,.82);stroke:#141917}.karte .blase text{fill:#141917;font-family:var(--body);font-weight:700;text-anchor:middle}
-.karte .blase{cursor:pointer}.karte .faden{stroke:rgba(227,197,143,.55)}.karte .punkt{fill:var(--gold)}.karte .lname text{fill:var(--cream);font-family:var(--body);font-weight:600;text-anchor:middle;paint-order:stroke;stroke:#101412;stroke-width:3px}
-details.landz{background:var(--card);border-radius:16px}
-details.landz summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;flex-direction:column;gap:7px}
-details.landz summary::-webkit-details-marker{display:none}
-details.landz .kopfz{display:flex;align-items:baseline;gap:10px}
-details.landz .lname2{font-family:var(--display);font-weight:600;font-size:24px;line-height:1;flex:1}
-details.landz .pfeil{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2;transition:transform .2s;flex:none;align-self:center}
-details.landz[open] .pfeil{transform:rotate(90deg)}
-details.landz .innen{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px}
-details.landz .innen .wein{background:var(--card2)}
-.farbband{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px}
-.regs{display:flex;flex-wrap:wrap;gap:6px}.regs span{font-size:12px;padding:3px 9px;border-radius:12px;background:var(--card2);color:var(--soft)}
+.karte .meer{fill:#141a17}.karte .land{fill:#222a25;stroke:#3a443d;stroke-linejoin:round}.karte .land.on{fill:#34401f;cursor:pointer}
+.karte .blase circle{stroke:#efe9dc}.karte .blase.weiss circle{fill:#d8c56b}.karte .blase.rot circle{fill:#c0485a}.karte .blase.rose circle{fill:#e39aa0}.karte .blase.schaum circle{fill:#9fb3c2}
+.karte .blase text{fill:#141917;font-family:var(--body);font-weight:700;text-anchor:middle;pointer-events:none}.karte .blase.rot text{fill:#fff}
+.karte .blase{cursor:pointer}.karte .faden{stroke:rgba(239,233,220,.45)}
+.karte .lname text{fill:var(--cream);font-family:var(--body);font-weight:600;text-anchor:middle;paint-order:stroke;stroke:#141a17;stroke-width:3px;pointer-events:none}
 #erfassen{position:fixed;z-index:6;right:16px;bottom:calc(76px + var(--bot));height:52px;padding:0 18px 0 14px;border-radius:26px;border:0;
   background:var(--gold);color:var(--bg);font:700 15px var(--body);display:flex;align-items:center;gap:8px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #erfassen svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -109,8 +124,8 @@ details.landz .innen .wein{background:var(--card2)}
 nav{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;justify-content:center;
   padding:6px 6px calc(4px + var(--bot));background:rgba(16,20,18,.94);border-top:1px solid #262d29;
   -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-nav button{flex:1 1 0;min-width:0;max-width:110px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;padding:6px 2px;
-  border:0;background:none;color:#8e9a93;font:600 10.5px var(--body)}
+nav button{flex:1 1 0;min-width:0;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;padding:6px 2px;
+  border:0;background:none;color:#8e9a93;font:600 11px var(--body)}
 nav button svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current]{color:var(--gold)}
 #blatt{position:fixed;inset:0;z-index:10;background:var(--bg)}
@@ -142,10 +157,9 @@ nav button[aria-current]{color:var(--gold)}
   <main id="tabs"></main>
   <nav aria-label="Bereiche">
     <button data-tab="karte"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Karte</button>
-    <button data-tab="abend"><svg viewBox="0 0 24 24"><path d="M7 3h10l-.6 5.5a4.4 4.4 0 0 1-8.8 0z"/><path d="M12 13v7M8 21h8"/></svg>Abend</button>
-    <button data-tab="lokal"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lokal</button>
     <button data-tab="entdecken"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Entdecken</button>
     <button data-tab="profil"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Profil</button>
+    <button data-tab="lokal"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lokal</button>
     <button data-tab="keller"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z"/><path d="M8 20v-6h8v6M8 17h8"/></svg>Keller</button>
   </nav>
   <a id="erfassen" href="#" target="_blank" rel="noopener" aria-label="Wein oder Karte fotografieren und an Claude schicken"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Wein erfassen</a>
@@ -157,8 +171,8 @@ nav button[aria-current]{color:var(--gold)}
 
 <script>
 {
-const KEY = 'weinkeller-schluessel', TABS = ['karte', 'abend', 'lokal', 'entdecken', 'profil', 'keller'];
-let paket = null, D = null, tab = null, filter = 'alle';
+const KEY = 'weinkeller-schluessel', TABS = ['karte', 'entdecken', 'profil', 'lokal', 'keller'];
+let WI = {}, paket = null, D = null, tab = null, filter = 'alle', SCH = null, kPfad = [], tabSig = null;
 const $ = id => document.getElementById(id);
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -184,41 +198,45 @@ async function entschluessle(roh, enc) {
 async function starteMitGemerktem() {
   const g = lies(KEY); if (!g) return false;
   let enc; try { enc = await holeDaten(); } catch (e) { return false; }
-  try { const m = JSON.parse(g); if (m.salt !== enc.salt) return false; paket = await entschluessle(b64(m.k), enc); return true; }
+  try { const m = JSON.parse(g); if (m.salt !== enc.salt) return false; SCH = b64(m.k); paket = await entschluessle(SCH, enc); return true; }
   catch (e) { return false; }
 }
 $('f').addEventListener('submit', async ev => {
   ev.preventDefault(); $('fehler').textContent = 'Entsperre …';
   try {
     const enc = await holeDaten(), roh = await schluesselAusPasswort($('pw').value, enc);
-    paket = await entschluessle(roh, enc);
+    paket = await entschluessle(roh, enc); SCH = roh;
     if ($('merken').checked) schreib(KEY, JSON.stringify({salt: enc.salt, k: btoa(String.fromCharCode(...roh))}));
     $('pw').value = ''; $('fehler').textContent = ''; oeffneApp();
   } catch (e) { $('fehler').textContent = e.message === 'netz' ? 'Keine Verbindung und noch nichts gespeichert.' : 'Passwort stimmt nicht.'; }
 });
-function sperren() { schreib(KEY, null); paket = D = null; $('seite').srcdoc = ''; $('app').hidden = true; $('lock').hidden = false; }
+function sperren() { schreib(KEY, null); paket = D = null; SCH = null; $('seite').srcdoc = ''; $('app').hidden = true; $('lock').hidden = false; }
 
 /* Navigation */
-function oeffneApp() { D = paket.daten || {}; $('erfassen').href = D.chat_link || 'https://claude.ai'; $('erfassen').hidden = !D.chat_link; $('lock').hidden = true; $('app').hidden = false; route(); }
+function oeffneApp() { D = paket.daten || {}; WI = alleWeine(); $('erfassen').href = D.chat_link || 'https://claude.ai'; $('erfassen').hidden = !D.chat_link; $('lock').hidden = true; $('app').hidden = false; route(); }
 function route() {
   const h = location.hash.slice(2);
   if (h.startsWith('seite/')) return zeigeSeite(h.slice(6));
   if (paket.seiten[h]) return zeigeSeite(h);                 // alte Links (#/sammlung, #/wein/…)
   $('blatt').hidden = true; $('seite').srcdoc = ''; $('erfassen').style.display = '';
-  const t = TABS.includes(h) ? h : 'karte';
-  if (t !== tab || !$('tabs').firstChild) zeigeTab(t);
+  const teile = h.split('/'), t0 = teile[0] === 'abend' ? 'keller' : teile[0];
+  if (t0 === 'w') { tabSig = 'w|' + teile[1]; return zeigeWein(decodeURIComponent(teile[1] || '')); }
+  const t = TABS.includes(t0) ? t0 : 'karte';
+  kPfad = t === 'karte' ? teile.slice(1).filter(Boolean).map(decodeURIComponent) : [];
+  const sig = t + '|' + kPfad.join('|');
+  if (sig !== tabSig || !$('tabs').firstChild) { tabSig = sig; zeigeTab(t); }
 }
-function geh(h) { history.pushState(null, '', '#/' + h); route(); }
+function geh(h) { history.pushState({innen: 1}, '', '#/' + h); route(); }
 window.addEventListener('popstate', () => paket && route());
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
-  if (b.dataset.tab === tab && $('blatt').hidden) { $('tabs').scrollTo({top: 0, behavior: 'smooth'}); return; }
-  history.replaceState(null, '', '#/' + b.dataset.tab); tab = null; route();
+  if (b.dataset.tab === tab && $('blatt').hidden && !tabSig.startsWith('w|') && !kPfad.length) { $('tabs').scrollTo({top: 0, behavior: 'smooth'}); return; }
+  history.replaceState(null, '', '#/' + b.dataset.tab); tab = null; tabSig = null; route();
 }));
 function zeigeTab(t) {
   tab = t;
   document.querySelectorAll('nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === t));
-  $('tabs').innerHTML = '<div class="tab">' + ({karte, keller, abend, lokal, entdecken, profil})[t]() + '</div>';
-  $('tabs').scrollTop = 0; document.title = 'Weinkeller';
+  $('tabs').innerHTML = '<div class="tab">' + ({karte, keller, lokal, entdecken, profil})[t]() + '</div>';
+  $('tabs').scrollTop = 0; document.title = 'Weinkeller'; ladeFotos($('tabs'));
 }
 function zeigeSeite(key) {
   if (!paket.seiten[key]) { history.replaceState(null, '', '#/karte'); return route(); }
@@ -237,11 +255,14 @@ $('seite').addEventListener('load', () => {
   });
 });
 $('tabs').addEventListener('click', ev => {
-  const el = ev.target.closest('[data-seite],[data-filter],[data-aktion]'); if (!el) return;
+  const el = ev.target.closest('[data-seite],[data-filter],[data-aktion],[data-wein],[data-pfad]'); if (!el) return;
+  if (el.dataset.wein) { geh('w/' + encodeURIComponent(el.dataset.wein)); return; }
+  if (el.dataset.pfad !== undefined) { if (history.state && history.state.innen) history.back(); else { history.replaceState(null, '', '#/' + el.dataset.pfad); route(); } return; }
   if (el.dataset.seite) { history.pushState({innen: 1}, '', '#/seite/' + el.dataset.seite); route(); }
   else if (el.dataset.filter) { filter = el.dataset.filter; zeigeTab(tab); }
   else if (el.dataset.aktion === 'sperren') sperren();
-  else if (el.dataset.aktion === 'land') oeffneLand(el.dataset.land);
+  else if (el.dataset.aktion === 'land') geh('karte/' + encodeURIComponent(el.dataset.land));
+  else if (el.dataset.aktion === 'region') geh('karte/' + encodeURIComponent(el.dataset.land) + '/' + encodeURIComponent(el.dataset.region));
   else if (el.dataset.aktion === 'kopieren') {
     const t = el.dataset.text; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { el.textContent = 'Kopiert'; }).catch(() => {});
   }
@@ -250,10 +271,11 @@ $('tabs').addEventListener('click', ev => {
 /* Bausteine */
 const kopf = (k, t, sub) => `<div><div class="kicker">${k}</div><h1 class="t">${t}</h1>${sub ? `<div class="small muted" style="margin-top:4px">${sub}</div>` : ''}</div>`;
 function weinZeile(w, rechts, unten, extra) {
-  const a = w.seite ? `<button class="wein" data-seite="${esc(w.seite)}">` : '<div class="wein" style="cursor:default">';
+  const wid = w.id || w.wein_id, nativ = wid && WI[wid];
+  const a = nativ ? `<button class="wein" data-wein="${esc(wid)}">` : w.seite ? `<button class="wein" data-seite="${esc(w.seite)}">` : '<div class="wein" style="cursor:default">';
   return a + `<span class="streif" style="background:${FARBE[w.farbe] || '#888'}"></span><span class="mitte">
     ${w.empfehlung ? `<span class="badge"><svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.4 7L12 17.8 5.8 21.2l1.4-7L2 9.4l7-.8z"/></svg>Empfohlen · ${esc(w.empfehlung.wo || 'Claude')}</span>` : ''}<span class="name">${esc(w.name)}</span><span class="info">${esc(unten || [w.erzeuger, w.region].filter(Boolean).join(' · '))}</span>${extra || ''}</span>
-    ${rechts || ''}` + (w.seite ? '</button>' : '</div>');
+    ${rechts || ''}` + (nativ || w.seite ? '</button>' : '</div>');
 }
 const noteRechts = n => `<span class="zahl">${zahl(n)}<small>Note</small></span>`;
 const datum = s => s ? new Date(s + 'T12:00').toLocaleDateString('de-AT', {day: 'numeric', month: 'short'}) : '';
@@ -263,7 +285,7 @@ const eins = x => Math.round(x * 10) / 10;
 function keller() {
   const k = D.keller || {positionen: [], zuletzt: []}, pos = k.positionen || [];
   const heute = new Date().toLocaleDateString('de-AT', {weekday: 'long', day: 'numeric', month: 'long'});
-  let h = kopf(heute, 'Mein Keller');
+  let h = kopf(heute, 'Keller & Abend');
   if (!pos.length) {
     h += `<div class="hero"><div class="kicker">Noch leer</div><div class="disp" style="font-size:26px">Dein Bestand fehlt noch</div>
       <p>Schick mir im Chat Fotos deiner Regale und schreib die Menge pro Wein dazu. Ich lege jede Flasche mit Trinkfenster an. Ab dann warnt dich diese Seite, wenn eine Flasche geöffnet werden sollte.</p></div>`;
@@ -285,18 +307,18 @@ function keller() {
       || '<p class="small muted">Nichts in diesem Filter.</p>';
   }
   h += `<h2>Zuletzt getrunken</h2>` + (k.zuletzt || []).map(w => weinZeile(w, noteRechts(w.note), `${datum(w.getrunken[w.getrunken.length - 1])} · ${w.region || ''}`)).join('');
-  h += `<button class="btn ghost" data-seite="sammlung" style="align-self:stretch">Ganze Sammlung öffnen</button>`;
+  h += abend(true);
   return h;
 }
 
 /* Abend */
-function abend() {
+function abend(inKeller) {
   const regeln = [['#ece4c0', '#141917', 'Leicht vor schwer', 'Schaumwein und schlanke Weiße zuerst, Kraft und Holz später.'],
     ['#d9c98a', '#141917', 'Säure vor Schmelz', 'Frische öffnet den Gaumen. Cremige Weine danach, sonst wirken die frischen dünn.'],
     ['#9b2d40', '#efe9dc', 'Jung vor gereift', 'Dein Bester kommt zum Schluss. Bei dir sind das gereifte Rote.'],
     ['#5a1622', '#efe9dc', 'Trocken vor süß', 'Restsüße ans Ende, zu Käse oder Dessert.']];
   const prompt = 'Plane mir einen Abend: [Anzahl] Personen, Menü: [Gänge]. Nimm Weine aus meinem Keller.';
-  return kopf('Abend planen', 'Welcher Wein zu welchem Gang') +
+  return (inKeller ? `<div class="kicker" style="margin-top:18px">Abend planen</div><div class="disp" style="font-size:28px;margin-top:-8px">Welcher Wein zu welchem Gang</div>` : kopf('Abend planen', 'Welcher Wein zu welchem Gang')) +
     `<div class="leer"><div class="label" style="color:var(--gold)">So geht's</div>
       <p class="small soft">Schreib mir im Chat Menü und Personenzahl. Ich stelle die Reihenfolge aus deinem Keller zusammen und lege sie hier ab. Das wird genauer, sobald dein Bestand erfasst ist.</p>
       <div class="copy">${esc(prompt)}</div><button class="btn ghost" data-aktion="kopieren" data-text="${esc(prompt)}">Text kopieren</button></div>
@@ -310,11 +332,25 @@ function lokal() {
   const L = D.lokale || [];
   const RANG = {beste: ['Beste Wahl', 'var(--green)'], gereift: ['Gereift, zum Feiern', 'var(--gold)'], glas: ['Offen, im Glas', 'var(--blue)'], spar: ['Spartipp', 'var(--green)']};
   let h = kopf('Lokal · Weinkarten', 'Was trinke ich dort?');
-  if (!L.length) h += `<div class="leer"><p class="small soft">Nenn mir im Chat ein Lokal. Ich suche die Karte online, sonst fotografierst du sie am Tisch.</p></div>`;
+  const heuteIso = new Date().toLocaleDateString('sv-SE');
+  const vorbei = l => !!(l.datum && l.datum < heuteIso);
+  const tagLang = d => new Date(d + 'T12:00').toLocaleDateString('de-AT', {weekday: 'short', day: 'numeric', month: 'long'});
+  L.sort((a, b) => (vorbei(a) - vorbei(b)) || (vorbei(a) ? (b.datum || '').localeCompare(a.datum || '') : (a.datum || '9').localeCompare(b.datum || '9')));
+  h += `<div class="leer"><p class="small soft">Schreib mir im Chat Lokal und Tag, zum Beispiel „Buxbaum am 19.12.“. Ich hole die Karte und lege hier meine Tipps ab. Nach dem Besuch verschwinden die Tipps, und hier steht, was du dort getrunken hast. Fotos von diesem Tag ordne ich dem Lokal zu.</p></div>`;
+  let warVorbei = false;
   for (const l of L) {
+    if (vorbei(l)) {
+      if (!warVorbei) { h += `<h2>Schon besucht</h2>`; warVorbei = true; }
+      const am = l.am_tag || [];
+      h += `<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="disp" style="font-size:24px">${esc(l.name)}</div><div class="small muted">${esc(l.ort || '')} · besucht ${tagLang(l.datum)}</div></div>
+        <span class="label muted" style="border:1px solid var(--line);border-radius:14px;padding:6px 10px;flex:none">vorbei</span></div>
+        ${am.length ? `<div class="small soft">Dort getrunken:</div>` + am.map(w => weinZeile(w, w.note != null ? noteRechts(w.note) : '')).join('') : `<div class="small muted">Von diesem Tag ist kein Wein erfasst. Schick mir das Etikettfoto, dann trage ich es nach.</div>`}</div>`;
+      continue;
+    }
     h += `<div class="card" style="background:var(--card2)"><div class="row" style="justify-content:space-between;align-items:flex-start"><div>
       <div class="disp" style="font-size:28px">${esc(l.name)}</div><div class="small muted">${esc(l.adresse || l.ort)}</div></div>
-      ${l.besuch ? `<span class="label" style="color:var(--gold);border:1px solid var(--gold);border-radius:14px;padding:6px 10px;flex:none">${esc(l.besuch)}</span>` : ''}</div>
+      ${l.datum || l.besuch ? `<span class="label" style="color:var(--gold);border:1px solid var(--gold);border-radius:14px;padding:6px 10px;flex:none">${l.datum ? (l.datum === heuteIso ? 'heute' : tagLang(l.datum)) : esc(l.besuch)}</span>` : ''}</div>
+      ${!l.datum ? `<div class="small" style="color:var(--gold)">Tag fehlt noch. Sag mir im Chat, wann du dort bist, dann verschwinden die Tipps nach dem Besuch von selbst.</div>` : ''}
       <div class="small muted">Karte ${l.quelle === 'foto' ? 'vom Foto' : 'online'}${l.karte_stand ? ', Stand ' + esc(l.karte_stand) : ''}${l.karte_url ? ` · <a href="${esc(l.karte_url)}" target="_blank" rel="noopener">Website</a>` : ''}</div></div>`;
     for (const t of l.tipps || []) {
       const [lab, col] = RANG[t.rang] || ['Tipp', 'var(--gold)'];
@@ -342,11 +378,20 @@ function entdecken() {
       const z = M[f + a] || {n: 0};
       return z.n ? `<div class="zelle" style="${ton(z.schnitt)}"><b>${zahl(z.schnitt)}</b><span>${z.n} ${z.n === 1 ? 'Wein' : 'Weine'}</span></div>` : `<div class="zelle luecke"><span>Lücke</span></div>`;
     }).join('')).join('') + `</div><div class="small muted">Zahl = deine Durchschnittsnote je Feld. Dunkelrot heißt 8 und mehr.</div></div>`;
+  const LU = E.luecken || [], AU = E.ausreisser || [];
+  if (LU.length) h += `<h2>Lücken schließen</h2><div class="card">` + LU.map((z, i) => `<div style="${i ? 'border-top:1px solid var(--line);padding-top:10px' : ''}">
+      <div class="row" style="justify-content:space-between"><span style="font-weight:600"><i style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${FARBE[z.farbe]};margin-right:6px"></i>${FNAME[z.farbe]} · ${ANAME[z.ausbau]}</span><span class="zweck">Lücke</span></div>
+      <div class="small ${z.kandidaten.length ? 'soft' : 'muted'}" style="margin-top:4px">${z.kandidaten.length ? 'Vorschlag: ' + esc(z.kandidaten.join(', ')) : 'Noch kein Vorschlag. Der Samstags-Scan sucht einen passenden Wein.'}</div></div>`).join('') + `</div>`;
+  if (AU.length) h += `<h2>Ausreißer prüfen</h2><div class="small muted" style="margin-top:-6px">Diese Noten passen nicht zu deinem Muster. Ein ähnlicher Wein zeigt, ob es am Wein lag oder am Abend.</div>` + AU.map(a => `<div class="card">
+      <div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div style="min-width:0"><div class="label" style="color:${a.richtung === 'hoch' ? 'var(--green)' : 'var(--red)'}">${a.richtung === 'hoch' ? 'Besser als erwartet' : 'Schwächer als erwartet'} · ${FNAME[a.farbe]} ${ANAME[a.ausbau]}</div>
+        <div style="font-weight:600;font-size:15px;margin-top:3px">${esc(a.name)}</div></div>
+        <div style="text-align:right;flex:none"><b class="disp" style="font-size:26px">${zahl(a.note)}</b><div class="muted" style="font-size:11px">sonst ≈ ${zahl(a.erwartet)}</div></div></div>
+      <div class="small ${a.kandidaten.length ? 'soft' : 'muted'}">${a.kandidaten.length ? (a.richtung === 'hoch' ? 'Bestätigen mit: ' : 'Gegenprobe mit: ') + esc(a.kandidaten.join(', ')) : 'Gegenprobe folgt mit dem nächsten Samstags-Scan.'}</div></div>`).join('');
   const ks = (E.kandidaten || []).filter(k => !k.probiert);
   if (ks.length) h += `<h2>Nächste Entdeckung</h2>` + ks.map(k => {
     const q = (k.quellen || [])[0];
     return `<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div style="min-width:0">
-      <div class="label" style="color:var(--gold)">${esc((k.stil || []).map(s => ANAME[s] || s).join(' + ') || k.typ || '')}${k.region ? ' · ' + esc(k.region) : ''}</div>
+      ${k.zweck ? `<span class="zweck" style="margin-bottom:4px">${k.zweck === 'luecke' ? 'Schließt Lücke' : k.zweck === 'pruefen' ? 'Prüft Ausreißer' : esc(k.zweck)}</span>` : ''}<div class="label" style="color:var(--gold)">${esc((k.stil || []).map(s => ANAME[s] || s).join(' + ') || k.typ || '')}${k.region ? ' · ' + esc(k.region) : ''}</div>
       <div style="font-weight:600;font-size:16px;margin-top:3px">${esc(k.name)}</div><div class="small muted">${esc(k.erzeuger)}</div></div>
       <div style="text-align:right;flex:none;max-width:40%"><div class="disp" style="font-size:20px">${esc(k.preis || '')}</div><div style="font-size:11px" class="muted">Vorhersage ≈ ${zahl(k.vorhersage)}</div></div></div>
       <div class="small soft">${esc(k.warum)}</div>${q ? `<a class="small" href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.name)}${q.stand ? ' · ' + esc(q.stand) : ''}</a>` : ''}</div>`;
@@ -361,43 +406,95 @@ function entdecken() {
 }
 
 
-/* Herkunft: Länderaufstellung mit Karte (im Profil) */
-function herkunft() {
-  const H = D.herkunft; if (!H || !(H.laender || []).length) return '';
-  const max = Math.max(...H.laender.map(L => L.n)), gesamt = H.laender.reduce((s, L) => s + L.n, 0);
-  let h = '';
-  if (H.karte) h += `<div class="card"><div class="karte">${H.karte}</div><div class="small muted">Jede Blase ist eine Region, die Zahl zeigt, wie viele Weine von dort stammen. Tipp auf eine Blase öffnet das Land.</div></div>`;
-  h += H.laender.map(L => {
-    const pct = Math.round(L.n / gesamt * 100);
-    const band = ['weiss', 'rose', 'schaum', 'rot'].filter(f => L.farben[f]).map(f => `<i style="flex:${L.farben[f]};background:${FARBE[f]}" title="${FNAME[f]} ${L.farben[f]}"></i>`).join('');
-    return `<details class="landz" data-land="${esc(L.land)}"><summary>
-      <span class="kopfz"><span class="lname2">${esc(L.land)}</span><b class="disp" style="font-size:26px">${L.n}</b><span class="muted small" style="width:34px">${pct} %</span>
-        <svg class="pfeil" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
-      <span class="bar" style="height:8px;flex:none"><i style="width:${L.n / max * 100}%"></i></span>
-      <span class="row small muted" style="justify-content:space-between"><span>${L.getrunken} getrunken${L.benotet ? ` · Ø-Note <b style="color:var(--cream)">${zahl(L.schnitt)}</b>` : ''}</span>
-        <span>${['weiss', 'rot', 'rose', 'schaum'].filter(f => L.farben[f]).map(f => `${L.farben[f]} ${FNAME[f]}`).join(' · ')}</span></span>
-      <span class="farbband">${band}</span></summary>
-      <div class="innen"><div class="regs">${L.regionen.map(r => `<span>${esc(r.name)} ${r.n}</span>`).join('')}</div>
-      ${L.weine.map(w => weinZeile(w, w.note != null ? noteRechts(w.note) : '', [w.region, w.jahrgang].filter(Boolean).join(' · '))).join('')}</div></details>`;
-  }).join('');
-  return h;
+/* Fotos: verschlüsselt in foto/<name>.enc (12 Byte IV + AES-GCM), Schlüssel wie data.enc */
+const FOTOS = {};
+function foto(name) {
+  if (!FOTOS[name]) FOTOS[name] = (async () => {
+    const r = await fetch('foto/' + name + '.enc'); if (!r.ok) throw new Error('fehlt');
+    const b = new Uint8Array(await r.arrayBuffer());
+    const k = await crypto.subtle.importKey('raw', SCH, 'AES-GCM', false, ['decrypt']);
+    const klar = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b.slice(0, 12)}, k, b.slice(12));
+    return URL.createObjectURL(new Blob([klar], {type: 'image/jpeg'}));
+  })();
+  return FOTOS[name];
 }
-function oeffneLand(land) {
-  document.querySelectorAll('details.landz').forEach(d => { d.open = d.dataset.land === land; });
-  const d = [...document.querySelectorAll('details.landz')].find(d => d.dataset.land === land);
-  if (d) d.scrollIntoView({behavior: 'smooth', block: 'start'});
+function ladeFotos(root) {
+  root.querySelectorAll('img[data-foto]').forEach(img => foto(img.dataset.foto)
+    .then(u => { img.src = u; img.classList.add('da'); }).catch(() => { img.classList.add('weg'); }));
 }
 
-/* Karte (Starttab) */
+/* Karte: Europa → Land → Region → Wein (Farben wie in der Sammlung) */
+const KF = {weiss: '#d8c56b', rot: '#c0485a', rose: '#e39aa0', schaum: '#9fb3c2'};
+const KN = {weiss: 'Weiß', rot: 'Rot', rose: 'Rosé', schaum: 'Schaumwein'};
+const legende = f => `<div class="legende">${['weiss', 'rose', 'rot', 'schaum'].filter(x => !f || f[x]).map(x => `<span><i style="background:${KF[x]}"></i>${KN[x]}</span>`).join('')}</div>`;
+const farbband = f => `<span class="farbband">${['weiss', 'rose', 'schaum', 'rot'].filter(x => f[x]).map(x => `<i style="flex:${f[x]};background:${KF[x]}"></i>`).join('')}</span>`;
+const zurueckChip = (txt, eltern) => `<button class="chip zurueckchip" data-pfad="${esc(eltern)}"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>${esc(txt)}</button>`;
+const pfeil = '<svg class="pfeil" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+const farbText = f => ['weiss', 'rose', 'rot', 'schaum'].filter(x => f[x]).map(x => `${f[x]} ${KN[x]}`).join(' · ');
+const notenText = x => x.benotet ? `Ø-Note <b style="color:var(--cream)">${zahl(x.schnitt)}</b>` : '';
+function alleWeine() { const m = {}; ((D.herkunft || {}).laender || []).forEach(L => L.regionen.forEach(R => R.weine.forEach(w => { m[w.id] = Object.assign({land: L.land, reg: R.name}, w); }))); return m; }
+
 function karte() {
   const H = D.herkunft || {laender: []}, LL = H.laender || [];
+  const [land, region] = kPfad, L = LL.find(x => x.land === land), R = L && L.regionen.find(x => x.name === region);
+  if (L && R) return karteRegion(L, R);
+  if (L) return karteLand(L);
   const heute = new Date().toLocaleDateString('de-AT', {weekday: 'long', day: 'numeric', month: 'long'});
-  const n = LL.reduce((s, L) => s + L.n, 0), reg = LL.reduce((s, L) => s + L.regionen.length, 0);
+  const n = LL.reduce((s, x) => s + x.n, 0), reg = LL.reduce((s, x) => s + x.regionen.length, 0);
+  const fs = {}; LL.forEach(x => Object.keys(x.farben).forEach(k => fs[k] = (fs[k] || 0) + x.farben[k]));
   let h = kopf(heute, 'Woher deine Weine kommen');
   h += `<div class="grid3"><div class="kpi"><b>${n}</b><span>Weine</span></div><div class="kpi"><b>${LL.length}</b><span>Länder</span></div><div class="kpi"><b>${reg}</b><span>Regionen</span></div></div>`;
-  h += herkunft();
+  if (H.karte) h += `<div class="card"><div class="karte">${H.karte}</div>${legende(fs)}<div class="small muted">Tipp auf ein Land oder einen Kreis. Jeder Kreis ist eine Region und Weinart, die Zahl zeigt, wie viele Weine es sind.</div></div>`;
+  const max = Math.max(1, ...LL.map(x => x.n));
+  h += LL.map(x => `<button class="zeile" data-aktion="land" data-land="${esc(x.land)}"><span class="mitte">
+      <span class="kopfz"><span class="lname2">${esc(x.land)}</span><b class="disp" style="font-size:24px">${x.n}</b><span class="muted small" style="width:38px;text-align:right">${Math.round(x.n / n * 100)} %</span></span>
+      <span class="bar" style="height:6px;flex:none"><i style="width:${x.n / max * 100}%"></i></span>
+      <span class="row small muted" style="justify-content:space-between"><span>${x.regionen.length} Regionen${x.benotet ? ' · ' + notenText(x) : ''}</span><span>${farbText(x.farben)}</span></span>
+      ${farbband(x.farben)}</span>${pfeil}</button>`).join('');
   h += `<button class="btn ghost" data-seite="sammlung" style="align-self:stretch">Ganze Sammlung öffnen</button>`;
   return h;
+}
+function karteLand(L) {
+  let h = zurueckChip('Europa', 'karte') + kopf('Land', esc(L.land), `${L.n} Weine · ${L.regionen.length} Regionen${L.benotet ? ' · ' + notenText(L) : ''}`);
+  if (L.karte) h += `<div class="card"><div class="karte">${L.karte}</div>${legende(L.farben)}<div class="small muted">Tipp auf einen Kreis oder eine Region unten.</div></div>`;
+  h += `<h2>Regionen</h2>` + L.regionen.map(R => `<button class="zeile" data-aktion="region" data-land="${esc(L.land)}" data-region="${esc(R.name)}"><span class="mitte">
+      <span class="kopfz"><span class="lname2" style="font-size:21px">${esc(R.name)}</span><b class="disp" style="font-size:22px">${R.n}</b></span>
+      <span class="small muted">${[farbText(R.farben), notenText(R)].filter(Boolean).join(' · ')}</span>
+      ${farbband(R.farben)}</span>${pfeil}</button>`).join('');
+  return h;
+}
+function karteRegion(L, R) {
+  let h = zurueckChip(L.land, 'karte/' + encodeURIComponent(L.land)) + kopf(esc(L.land), esc(R.name), `${R.n} ${R.n === 1 ? 'Wein' : 'Weine'}${R.benotet ? ' · ' + notenText(R) : ''}`);
+  h += R.weine.map(w => `<button class="zeile" data-wein="${esc(w.id)}">
+      ${w.fotos && w.fotos.length ? `<img class="mini" data-foto="${esc(w.fotos[0])}" alt="">` : `<span class="mini leerfoto" style="background:${KF[w.farbe]}"></span>`}
+      <span class="mitte" style="gap:3px"><span class="name">${esc(w.name)}</span><span class="info">${esc([w.erzeuger, w.jahrgang].filter(Boolean).join(' · '))}</span>
+        <span class="small" style="color:${KF[w.farbe]}">${KN[w.farbe]}${w.getrunken && w.getrunken.length ? ' · getrunken ' + datum(w.getrunken[w.getrunken.length - 1]) : ''}</span></span>
+      ${w.note != null ? noteRechts(w.note) : ''}</button>`).join('');
+  return h;
+}
+function zeigeWein(id) {
+  const w = alleWeine()[id];
+  if (!w) { history.replaceState(null, '', '#/karte'); return route(); }
+  tab = 'karte';
+  document.querySelectorAll('nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === 'karte'));
+  $('blatt').hidden = true; $('seite').srcdoc = ''; $('erfassen').style.display = '';
+  let h = zurueckChip(w.reg, 'karte/' + encodeURIComponent(w.land) + '/' + encodeURIComponent(w.reg));
+  if ((w.fotos || []).length) h += `<div class="fotos">${w.fotos.map(f => `<div class="fotobox"><img data-foto="${esc(f)}" alt="Etikett"></div>`).join('')}</div>`
+    + (w.fotos.length > 1 ? `<div class="small muted" style="text-align:center;margin-top:-6px">Wischen für das zweite Foto</div>` : '');
+  else h += `<div class="leer"><p class="small soft">Zu diesem Wein ist kein Foto gespeichert.</p></div>`;
+  h += `<div class="row" style="justify-content:space-between;align-items:flex-start;gap:14px"><div style="min-width:0">
+      <div class="label" style="color:${KF[w.farbe]}">${KN[w.farbe]}${w.jahrgang ? ' · ' + esc(w.jahrgang) : ''}</div>
+      <h1 class="t" style="font-size:32px">${esc(w.name)}</h1><div class="soft" style="margin-top:4px">${esc(w.erzeuger || '')}</div>
+      <div class="small muted" style="margin-top:2px">${esc(w.region || '')}, ${esc(w.land)}</div></div>
+      ${w.note != null ? `<div class="notekreis"><b>${zahl(w.note)}</b><span>deine Note</span></div>` : ''}</div>`;
+  const fakt = [['Rebsorten', (w.rebsorten || []).join(', ')], ['Ausbau', ANAME[w.ausbau]], ['Getrunken', (w.getrunken || []).map(datum).join(', ')],
+    ['Preis', w.preis ? zahl(w.preis) + ' €' : ''], ['Kritik', typeof w.kritiker === 'string' ? w.kritiker : ''], ['Ort', w.ort]].filter(x => x[1]);
+  h += `<div class="card">${fakt.map(([k, v]) => `<div class="row small" style="justify-content:space-between;gap:14px;align-items:flex-start"><span class="muted">${k}</span><span style="text-align:right">${esc(v)}</span></div>`).join('')}</div>`;
+  if (w.aromen) h += `<div class="card"><div class="label muted">Aromen</div><div class="small soft">${esc(w.aromen)}</div></div>`;
+  if (w.dazu) h += `<div class="card"><div class="label muted">Passt zu</div><div class="small soft">${esc(Array.isArray(w.dazu) ? w.dazu.join(', ') : w.dazu)}</div></div>`;
+  if (w.seite) h += `<button class="btn ghost" data-seite="${esc(w.seite)}" style="align-self:stretch">Ganze Detailseite mit Kaufquellen</button>`;
+  $('tabs').innerHTML = '<div class="tab">' + h + '</div>'; $('tabs').scrollTop = 0; ladeFotos($('tabs'));
+  document.title = w.name || 'Weinkeller';
 }
 
 /* Profil */
