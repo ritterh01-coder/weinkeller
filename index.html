@@ -86,6 +86,22 @@ h2{margin:10px 0 0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;c
 .zelle.luecke{border:1px dashed #5b665f;color:var(--muted)}
 .badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--gold)}
 .badge svg{width:12px;height:12px;fill:var(--gold)}
+.karte{border-radius:14px;overflow:hidden;background:#101412;margin:0 -2px}
+.karte svg{display:block;width:100%;height:auto}
+.karte .meer{fill:#101412}.karte .land{fill:#1b211e;stroke:#333c37;stroke-linejoin:round}.karte .land.on{fill:#2c3528}
+.karte .blase circle{fill:rgba(227,197,143,.82);stroke:#141917}.karte .blase text{fill:#141917;font-family:var(--body);font-weight:700;text-anchor:middle}
+.karte .blase{cursor:pointer}.karte .faden{stroke:rgba(227,197,143,.55)}.karte .punkt{fill:var(--gold)}.karte .lname text{fill:var(--cream);font-family:var(--body);font-weight:600;text-anchor:middle;paint-order:stroke;stroke:#101412;stroke-width:3px}
+details.landz{background:var(--card);border-radius:16px}
+details.landz summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;flex-direction:column;gap:7px}
+details.landz summary::-webkit-details-marker{display:none}
+details.landz .kopfz{display:flex;align-items:baseline;gap:10px}
+details.landz .lname2{font-family:var(--display);font-weight:600;font-size:24px;line-height:1;flex:1}
+details.landz .pfeil{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:2;transition:transform .2s;flex:none;align-self:center}
+details.landz[open] .pfeil{transform:rotate(90deg)}
+details.landz .innen{padding:0 10px 12px;display:flex;flex-direction:column;gap:8px}
+details.landz .innen .wein{background:var(--card2)}
+.farbband{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px}
+.regs{display:flex;flex-wrap:wrap;gap:6px}.regs span{font-size:12px;padding:3px 9px;border-radius:12px;background:var(--card2);color:var(--soft)}
 #erfassen{position:fixed;z-index:6;right:16px;bottom:calc(76px + var(--bot));height:52px;padding:0 18px 0 14px;border-radius:26px;border:0;
   background:var(--gold);color:var(--bg);font:700 15px var(--body);display:flex;align-items:center;gap:8px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #erfassen svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -224,6 +240,7 @@ $('tabs').addEventListener('click', ev => {
   if (el.dataset.seite) { history.pushState({innen: 1}, '', '#/seite/' + el.dataset.seite); route(); }
   else if (el.dataset.filter) { filter = el.dataset.filter; zeigeTab(tab); }
   else if (el.dataset.aktion === 'sperren') sperren();
+  else if (el.dataset.aktion === 'land') oeffneLand(el.dataset.land);
   else if (el.dataset.aktion === 'kopieren') {
     const t = el.dataset.text; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { el.textContent = 'Kopiert'; }).catch(() => {});
   }
@@ -342,6 +359,34 @@ function entdecken() {
   return h;
 }
 
+
+/* Herkunft: Länderaufstellung mit Karte (im Profil) */
+function herkunft() {
+  const H = D.herkunft; if (!H || !(H.laender || []).length) return '';
+  const max = Math.max(...H.laender.map(L => L.n)), gesamt = H.laender.reduce((s, L) => s + L.n, 0);
+  let h = `<h2 id="herkunft">Woher deine Weine kommen</h2>`;
+  if (H.karte) h += `<div class="card"><div class="karte">${H.karte}</div><div class="small muted">Jede Blase ist eine Region, die Zahl zeigt, wie viele Weine von dort stammen. Tipp auf eine Blase öffnet das Land.</div></div>`;
+  h += H.laender.map(L => {
+    const pct = Math.round(L.n / gesamt * 100);
+    const band = ['weiss', 'rose', 'schaum', 'rot'].filter(f => L.farben[f]).map(f => `<i style="flex:${L.farben[f]};background:${FARBE[f]}" title="${FNAME[f]} ${L.farben[f]}"></i>`).join('');
+    return `<details class="landz" data-land="${esc(L.land)}"><summary>
+      <span class="kopfz"><span class="lname2">${esc(L.land)}</span><b class="disp" style="font-size:26px">${L.n}</b><span class="muted small" style="width:34px">${pct} %</span>
+        <svg class="pfeil" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+      <span class="bar" style="height:8px;flex:none"><i style="width:${L.n / max * 100}%"></i></span>
+      <span class="row small muted" style="justify-content:space-between"><span>${L.getrunken} getrunken${L.benotet ? ` · Ø-Note <b style="color:var(--cream)">${zahl(L.schnitt)}</b>` : ''}</span>
+        <span>${['weiss', 'rot', 'rose', 'schaum'].filter(f => L.farben[f]).map(f => `${L.farben[f]} ${FNAME[f]}`).join(' · ')}</span></span>
+      <span class="farbband">${band}</span></summary>
+      <div class="innen"><div class="regs">${L.regionen.map(r => `<span>${esc(r.name)} ${r.n}</span>`).join('')}</div>
+      ${L.weine.map(w => weinZeile(w, w.note != null ? noteRechts(w.note) : '', [w.region, w.jahrgang].filter(Boolean).join(' · '))).join('')}</div></details>`;
+  }).join('');
+  return h;
+}
+function oeffneLand(land) {
+  document.querySelectorAll('details.landz').forEach(d => { d.open = d.dataset.land === land; });
+  const d = [...document.querySelectorAll('details.landz')].find(d => d.dataset.land === land);
+  if (d) d.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
 /* Profil */
 function profil() {
   const P = D.profil || {}; if (!P.anzahl) return kopf('Profil', 'Noch keine Noten');
@@ -353,6 +398,7 @@ function profil() {
   h += `<div class="grid3"><div class="kpi"><b>${zahl(P.schnitt)}</b><span>Schnitt aller Noten</span></div><div class="kpi"><b>${(fa.weiss || 0) + (fa.schaum || 0)}:${fa.rot || 0}</b><span>Weiß : Rot</span></div>
     <div class="kpi"><b>${P.prognosen && P.prognosen.abweichung != null ? '±' + zahl(P.prognosen.abweichung) : '–'}</b><span>Abweichung meiner Vorhersagen</span></div></div>`;
   if (a.stahl && a.holz) h += `<div class="hero" style="background:#2a2519"><div class="kicker" style="color:var(--gold)">Dein Muster</div><p style="color:#efe2c4">Holz bringt dir im Schnitt ${zahl(eins(a.holz.schnitt - a.stahl.schnitt))} Punkte mehr als Stahl${r.gereift && r.jung ? `, Reife ab 5 Jahren ${zahl(eins(r.gereift.schnitt - r.jung.schnitt))} mehr als jung` : ''}. Rot steht auf nur ${fa.rot || 0} Weinen, dort ist meine Vorhersage am unsichersten.</p></div>`;
+  h += herkunft();
   h += balken('Nach Ausbau', a, ['stahl', 'hefe', 'holz'], ANAME);
   h += balken('Nach Reife beim Trinken', r, ['jung', 'gereift'], {jung: 'unter 5 J.', gereift: 'ab 5 J.'});
   h += balken('Nach Farbe', P.farbnoten || {}, ['weiss', 'rot', 'rose', 'schaum'], FNAME);
