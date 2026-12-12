@@ -87,6 +87,9 @@ h2{margin:10px 0 0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;c
 .badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--gold)}
 .badge svg{width:12px;height:12px;fill:var(--gold)}
 .card .wein{background:var(--card2)}
+.feld{font:16px var(--body);padding:12px 14px;border-radius:12px;border:1px solid #4a554f;background:#101412;color:var(--cream);width:100%;min-height:46px;-webkit-appearance:none;appearance:none}
+.feld:focus{outline:2px solid var(--gold);outline-offset:1px}
+.linkknopf{all:unset;color:var(--gold);text-decoration:underline;cursor:pointer}
 .zeile{all:unset;box-sizing:border-box;width:100%;background:var(--card);border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;cursor:pointer}
 .zeile:active{opacity:.7}
 .zeile .mitte{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
@@ -262,6 +265,13 @@ $('tabs').addEventListener('click', ev => {
   if (el.dataset.seite) { history.pushState({innen: 1}, '', '#/seite/' + el.dataset.seite); route(); }
   else if (el.dataset.filter) { filter = el.dataset.filter; zeigeTab(tab); }
   else if (el.dataset.aktion === 'sperren') sperren();
+  else if (el.dataset.aktion === 'lokal-neu') {
+    const a = {name: $('ln-name').value.trim(), ort: $('ln-ort').value.trim(), datum: $('ln-datum').value};
+    if (!a.name || !a.datum) { $('ln-name').focus(); return; }
+    schreib(LKEY, JSON.stringify(lokalAnfragen().filter(x => x.name !== a.name).concat([a]).slice(-20)));
+    sendeLokal(a); setTimeout(() => zeigeTab('lokal'), 300);
+  }
+  else if (el.dataset.aktion === 'lokal-nochmal') { const a = lokalAnfragen().find(x => x.name === el.dataset.name); if (a) sendeLokal(a, el); }
   else if (el.dataset.aktion === 'land') geh('karte/' + encodeURIComponent(el.dataset.land));
   else if (el.dataset.aktion === 'region') geh('karte/' + encodeURIComponent(el.dataset.land) + '/' + encodeURIComponent(el.dataset.region));
   else if (el.dataset.aktion === 'kopieren') {
@@ -337,7 +347,15 @@ function lokal() {
   const vorbei = l => !!(l.datum && l.datum < heuteIso);
   const tagLang = d => new Date(d + 'T12:00').toLocaleDateString('de-AT', {weekday: 'short', day: 'numeric', month: 'long'});
   L.sort((a, b) => (vorbei(a) - vorbei(b)) || (vorbei(a) ? (b.datum || '').localeCompare(a.datum || '') : (a.datum || '9').localeCompare(b.datum || '9')));
-  h += `<div class="leer"><p class="small soft">Schreib mir im Chat Lokal und Tag, zum Beispiel „Buxbaum am 19.12.“. Ich hole die Karte und lege hier meine Tipps ab. Nach dem Besuch verschwinden die Tipps, und hier steht, was du dort getrunken hast. Fotos von diesem Tag ordne ich dem Lokal zu.</p></div>`;
+  const offen = lokalAnfragen().filter(a => a.datum >= heuteIso && !L.some(l => (l.name || '').toLowerCase().includes(a.name.toLowerCase()) || a.name.toLowerCase().includes((l.name || '').toLowerCase())));
+  h += `<div class="card" style="background:var(--card2)"><div class="label" style="color:var(--gold)">Lokal eintragen</div>
+    <input id="ln-name" class="feld" placeholder="Lokal, z. B. Steirereck" autocomplete="off">
+    <div class="row"><input id="ln-ort" class="feld" placeholder="Ort" value="Wien" style="flex:1;min-width:0"><input id="ln-datum" class="feld" type="date" min="${heuteIso}" value="${heuteIso}" style="flex:1;min-width:0"></div>
+    <button class="btn" data-aktion="lokal-neu">An Claude schicken</button>
+    <div class="small muted">Der Text wird kopiert und dein Projekt öffnet sich. Dort einfügen und senden. Ich suche die Weinkarte, lege die Tipps hier ab, und nach dem Abend verschwinden sie wieder.</div></div>`;
+  h += offen.map(a => `<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="disp" style="font-size:24px">${esc(a.name)}</div><div class="small muted">${esc(a.ort || '')} · ${tagLang(a.datum)}</div></div>
+      <span class="label" style="color:var(--blue);border:1px solid var(--blue);border-radius:14px;padding:6px 10px;flex:none">angefragt</span></div>
+      <div class="small muted">Meine Tipps erscheinen hier, sobald ich die Karte ausgewertet habe. Nicht gesendet? <button class="linkknopf" data-aktion="lokal-nochmal" data-name="${esc(a.name)}">Text nochmal kopieren</button></div></div>`).join('');
   let warVorbei = false;
   for (const l of L) {
     if (vorbei(l)) {
@@ -366,6 +384,17 @@ function lokal() {
     if (l.notiz) h += `<p class="small muted" style="margin:0">${esc(l.notiz)}</p>`;
   }
   return h;
+}
+
+/* Lokal eintragen: App ist statisch, also Text kopieren + Claude-Projekt öffnen; Anfrage lokal merken */
+const LKEY = 'weinkeller-lokal-anfragen';
+const lokalAnfragen = () => { try { return JSON.parse(lies(LKEY) || '[]'); } catch (e) { return []; } };
+const lokalText = a => `Lokal eintragen: ${a.name}${a.ort ? ', ' + a.ort : ''}, am ${new Date(a.datum + 'T12:00').toLocaleDateString('de-AT', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})}. Bitte Weinkarte suchen, Empfehlungen in die App legen (lokale.json mit datum) und pushen.`;
+function sendeLokal(a, el) {
+  const t = lokalText(a);
+  try { navigator.clipboard && navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {}
+  window.open(D.chat_link || 'https://claude.ai', '_blank', 'noopener');
+  if (el) el.textContent = 'Kopiert, jetzt im Projekt einfügen';
 }
 
 /* Entdecken */
