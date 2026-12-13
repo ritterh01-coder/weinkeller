@@ -258,6 +258,7 @@ $('seite').addEventListener('load', () => {
     else if (h.startsWith('#')) { ev.preventDefault(); const z = d.getElementById(h.slice(1)); if (z) z.scrollIntoView({behavior: 'smooth'}); }
   });
 });
+$('tabs').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'essen-feld') { ev.preventDefault(); schreib(EKEY, ev.target.value.trim() || null); zeigeTab(tab); } });
 $('tabs').addEventListener('click', ev => {
   const el = ev.target.closest('[data-seite],[data-filter],[data-aktion],[data-wein],[data-pfad]'); if (!el) return;
   if (el.dataset.wein) { geh('w/' + encodeURIComponent(el.dataset.wein)); return; }
@@ -279,6 +280,9 @@ $('tabs').addEventListener('click', ev => {
     schreib(MKEY, JSON.stringify(m)); const y = $('tabs').scrollTop; zeigeTab(tab); $('tabs').scrollTop = y;
   }
   else if (el.dataset.aktion === 'bestand') zeigeBestandText();
+  else if (el.dataset.aktion === 'essen') { const v = ($('essen-feld') || {}).value || ''; schreib(EKEY, v.trim() || null); zeigeTab(tab); }
+  else if (el.dataset.aktion === 'essen-leeren') { schreib(EKEY, null); zeigeTab(tab); setTimeout(() => $('essen-feld') && $('essen-feld').focus(), 50); }
+  else if (el.dataset.aktion === 'essen-claude') zeigeEssenText();
   else if (el.dataset.aktion === 'lokal-teilen') { const f = $('ln-feld'); if (f && navigator.share) navigator.share({text: f.value}).catch(() => {}); }
   else if (el.dataset.aktion === 'lokal-nochmal') { const a = lokalAnfragen().find(x => x.name === el.dataset.name); if (a) zeigeLokalText(a); }
   else if (el.dataset.aktion === 'land') geh('karte/' + encodeURIComponent(el.dataset.land));
@@ -310,10 +314,97 @@ function bestandText() {
   return 'Kellerbestand aktualisieren (Mengen aus der App):\n' + pos.map(p => `${p.name}: ${mengeVon(p) == null ? '?' : mengeVon(p)}`).join('\n');
 }
 function zeigeBestandText() {
-  const box = $('ln-text'); if (!box) return; const t = bestandText();
+  const alt = $('ln-text'); if (alt) alt.remove(); const box = $('bestand-box'); if (box) { box.id = 'ln-text'; box.className = 'card'; box.style.cssText = 'padding:0;background:transparent;margin-top:10px'; } if (!box) return; const t = bestandText();
   box.hidden = false;
   box.innerHTML = `<div class="label" style="color:var(--gold)">1. Text kopieren</div>
     <textarea id="ln-feld" class="feld" readonly rows="6" style="resize:none;line-height:1.4">${esc(t)}</textarea>
+    <div class="row"><button class="btn" data-aktion="lokal-kopieren" style="flex:1">Kopieren</button>${navigator.share ? '<button class="btn ghost" data-aktion="lokal-teilen" style="flex:1">Teilen …</button>' : ''}</div>
+    <div class="label" style="color:var(--gold);margin-top:6px">2. Im Projekt einfügen und senden</div>
+    <a class="btn ghost" href="${esc(D.chat_link || 'https://claude.ai')}" target="_blank" rel="noopener">Claude-Projekt öffnen</a>`;
+  box.scrollIntoView({behavior: 'smooth', block: 'center'});
+}
+/* Speise → Wein aus dem Bestand: Regeln (Gewicht, Fett, Säure, Schärfe, Süße) + Rang. Für Feinheiten: Frage an Claude. */
+const EKEY = 'weinkeller-essen';
+const SPEISEN = [
+  [/auster|muschel|garnele|scampi|shrimp|meeresfr|sushi|sashimi|ceviche|hummer|krabbe|calamar|tintenfisch/, {art: 'Meeresfrüchte', g: 1, saeure: 1, schaum: 1}],
+  [/fisch|forelle|saibling|zander|lachs|thunfisch|kabeljau|dorade|wolfsbarsch|karpfen|scholle|seezunge/, {art: 'Fisch', g: 1.5, saeure: 1, fisch: 1}],
+  [/huhn|hühn|hähnchen|hendl|pute|truthahn|geflügel|poulet|chicken/, {art: 'Geflügel', g: 2}],
+  [/ente|gans|martini/, {art: 'Ente/Gans', g: 3, fett: 1, rot: 1}],
+  [/reh|hirsch|wild|fasan|wildschwein/, {art: 'Wild', g: 3, rot: 1}],
+  [/rind|steak|beef|lamm|gulasch|ragout|burger|rostbraten|zwiebelrostbraten|ochs/, {art: 'Rind/Lamm', g: 3, rot: 1}],
+  [/tafelspitz|kalb|schwein|schnitzel|braten|kotelett|cordon|wiener|backhendl|stelze|speck|schinken/, {art: 'Kalb/Schwein', g: 2}],
+  [/foie|leber|gänseleber|pastete|terrine/, {art: 'Leber/Pastete', g: 3, fett: 1, suessOk: 1}],
+  [/pasta|nudel|spaghetti|risotto|pizza|lasagne|gnocchi|knödel/, {art: 'Pasta/Risotto', g: 2}],
+  [/curry|thai|asia|chili|scharf|indisch|szechuan|kimchi|wok|ramen|pho|teriyaki/, {art: 'Asiatisch/scharf', g: 2, scharf: 1}],
+  [/blauschimmel|roquefort|gorgonzola|stilton/, {art: 'Blauschimmelkäse', g: 3, suessOk: 2}],
+  [/käse|kaese|fondue|raclette|brie|camembert|bergkäse|parmesan/, {art: 'Käse', g: 2.5, fett: 1}],
+  [/dessert|kuchen|torte|schoko|strudel|creme brûlée|tarte|eis|palatschinke|kaiserschmarrn|süß/, {art: 'Dessert', g: 2, dessert: 1}],
+  [/salat|gemüse|spargel|vegetar|vegan|tofu|ziegenkäse|tomate/, {art: 'Gemüse/Salat', g: 1, saeure: 1}],
+  [/aperitif|apéro|apero|vorspeise|antipasti|tapas|nüsse|oliven|chips|fingerfood/, {art: 'Aperitif', g: 1, schaum: 2, apero: 1}],
+  [/sahne|rahm|butter|carbonara|käsesauce|hollandaise|beurre|gratin|cremig/, {art: 'cremige Sauce', fett: 1}],
+  [/zitrone|limette|vinaigrette|essig/, {art: 'Säure im Essen', saeure: 1}],
+  [/grill|gegrillt|bbq|geräuchert|rauch/, {art: 'Grill/Rauch', holz: 1}],
+];
+function speiseProfil(text) {
+  const t = (text || '').toLowerCase(), f = {arten: []};
+  for (const [re, x] of SPEISEN) if (re.test(t)) {
+    f.arten.push(x.art);
+    for (const k in x) if (k !== 'art') f[k] = k === 'g' ? Math.max(f.g || 0, x.g) : Math.max(f[k] || 0, x[k]);
+  }
+  if (f.g == null) f.g = 2;
+  return f;
+}
+function weinZumEssen(text, pos) {
+  const f = speiseProfil(text), RB = {jetzt: 0.4, bereit: 0, lagern: -1.2};
+  const kand = pos.filter(p => p.m !== 0 && p.profil).map(p => {
+    const w = p.profil, gr = [];
+    let s = (p.rang != null ? p.rang : 6);
+    if (w.suess || w.likoer) {
+      if (f.dessert && w.suess) { s += 5; gr.push('Süßwein zum Dessert: der Wein muss süßer sein als das Essen'); }
+      else if (f.suessOk && w.suess) { s += 3; gr.push('Edelsüß zu Leber oder Blauschimmel ist ein Klassiker'); }
+      else if (f.apero && w.likoer) { s += 1.5; gr.push('Trockener Madeira als Aperitif'); }
+      else s -= 6;
+    } else {
+      if (f.dessert) s -= 4;
+      s -= 1.3 * Math.abs(w.koerper - f.g);
+      if (Math.abs(w.koerper - f.g) < 0.6) gr.push(['', 'leicht genug für ' + f.arten[0], 'mittlerer Körper passt', 'genug Kraft für ' + (f.arten[0] || 'das Gericht')][w.koerper] || '');
+      if (f.fett) { if (w.holz || w.koerper === 3) { s += 1; gr.push('Holz und Schmelz tragen die cremige Sauce'); } else if (w.koerper === 1) s -= 1; }
+      if (f.saeure) { if (w.saeure === 3) { s += 0.9; gr.push('frische Säure wie das Essen'); } else if (w.saeure === 1) s -= 0.9; }
+      if (f.schaum) { if (w.schaum) { s += f.schaum; gr.push(f.apero ? 'Schaumwein öffnet den Abend' : 'Perlage und Säure zu Meeresfrüchten'); } }
+      else if (w.schaum && f.g >= 2.5) s -= 1;
+      if (f.scharf) { if (w.aroma) { s += 1.5; gr.push('Aromatik fängt die Schärfe ab'); } if (w.holz) s -= 1.5; if (w.koerper === 3 && !w.aroma) s -= 0.5; }
+      if (f.holz && w.holz) { s += 0.8; gr.push('Röstaromen treffen Holz'); }
+      if (f.rot) { if (w.rot) { s += 1.5; gr.push('Rotwein mit Gerbstoff zu ' + (f.arten.find(x => /Wild|Rind|Ente/.test(x)) || 'dunklem Fleisch')); } else s -= 1; }
+      if (w.rot && (f.fisch || f.apero || (f.saeure && !f.rot))) s -= 2;
+      if (w.rot && f.scharf && w.koerper === 3) s -= 1;
+    }
+    s += RB[p.reif] || 0;
+    if (p.reif === 'jetzt') gr.push('Trinkfenster endet ' + (p.trinkfenster || {}).bis);
+    if (p.reif === 'lagern') gr.push('eigentlich noch zu jung');
+    return {p, s, gr: gr.filter(Boolean)};
+  }).sort((a, b) => b.s - a.s);
+  return {f, top: kand.slice(0, 3)};
+}
+function essenKarte(pos) {
+  const q = lies(EKEY) || '';
+  let h = `<div class="card" style="margin-top:4px"><div class="kicker">Was isst du heute?</div>
+    <div class="row" style="margin-top:8px"><input id="essen-feld" class="feld" type="text" enterkeyhint="go" placeholder="z. B. Zander mit Beurre blanc" value="${esc(q)}" style="flex:1"><button class="btn" data-aktion="essen">Wein</button></div>`;
+  if (q) {
+    const {f, top} = weinZumEssen(q, pos);
+    h += `<p class="small muted" style="margin:10px 0 4px">${f.arten.length ? 'Erkannt: ' + esc(f.arten.join(', ')) : 'Nichts Bestimmtes erkannt, daher nach Rang und Trinkfenster.'}</p>`;
+    h += top.map((x, i) => weinZeile(x.p, `<span class="zahl">${zahl(x.p.rang)}<small>${x.p.rang_quelle === 'note' ? 'Note' : x.p.rang_quelle ? 'Prognose' : ''}</small></span>`,
+      (i === 0 ? 'Erste Wahl' : i === 1 ? 'Alternative' : 'Auch möglich') + (x.p.lagerort === 'kuehlschrank' ? ' · Kühlschrank' : ''),
+      `<span class="small soft">${esc(x.gr.slice(0, 2).join('. ') || 'passt nach Rang')}</span>`)).join('');
+    h += `<div class="row" style="margin-top:8px"><button class="btn ghost" data-aktion="essen-claude" style="flex:1">Genauer: Claude fragen</button><button class="btn ghost" data-aktion="essen-leeren">Neu</button></div>`;
+  }
+  return h + `<div id="ln-text" class="card" style="padding:0;background:transparent;margin-top:10px" hidden></div></div>`;
+}
+function zeigeEssenText() {
+  const q = lies(EKEY) || '', box = $('ln-text'); if (!box) return;
+  const t = `Heute esse ich: ${q}. Welcher Wein aus meinem Keller oder Kühlschrank passt am besten? Bitte mit Begründung und Trinktemperatur.`;
+  box.hidden = false;
+  box.innerHTML = `<div class="label" style="color:var(--gold)">1. Text kopieren</div>
+    <textarea id="ln-feld" class="feld" readonly rows="4" style="resize:none;line-height:1.4">${esc(t)}</textarea>
     <div class="row"><button class="btn" data-aktion="lokal-kopieren" style="flex:1">Kopieren</button>${navigator.share ? '<button class="btn ghost" data-aktion="lokal-teilen" style="flex:1">Teilen …</button>' : ''}</div>
     <div class="label" style="color:var(--gold);margin-top:6px">2. Im Projekt einfügen und senden</div>
     <a class="btn ghost" href="${esc(D.chat_link || 'https://claude.ai')}" target="_blank" rel="noopener">Claude-Projekt öffnen</a>`;
@@ -329,6 +420,7 @@ function keller() {
       <p>Schick mir im Chat Fotos deiner Flaschen. Ich lege jede mit Trinkfenster und Prognose an.</p></div>`;
   } else {
     const pos = alle.map(p => ({...p, m: mengeVon(p)})), da = pos.filter(p => p.m !== 0);
+    h += essenKarte(pos);
     const summe = l => l.reduce((s, p) => s + (p.m || 0), 0), offen = pos.filter(p => p.m == null).length;
     const naechst = da.filter(p => p.reif === 'jetzt' && p.kategorie !== 'extra' && p.rang != null).sort((a, b) => b.rang - a.rang)[0];
     if (naechst) {
@@ -359,7 +451,7 @@ function keller() {
           <span class="small" style="min-width:52px;text-align:center">${p.m == null ? '? Fl.' : p.m + ' Fl.'}</span>
           <button class="chip" data-aktion="menge" data-id="${esc(p.wein_id)}" data-d="1" aria-label="eine Flasche mehr">+</button></div></div>`;
     }).join('') || '<p class="small muted">Nichts in diesem Filter.</p>';
-    h += `<div class="row" style="margin-top:6px"><button class="btn ghost" data-aktion="bestand" style="flex:1">Bestand an Claude schicken</button></div><div id="ln-text" class="card" style="padding:0;background:transparent;margin-top:10px" hidden></div>`;
+    h += `<div class="row" style="margin-top:6px"><button class="btn ghost" data-aktion="bestand" style="flex:1">Bestand an Claude schicken</button></div><div id="bestand-box"></div>`;
   }
   h += `<h2>Zuletzt getrunken</h2>` + (k.zuletzt || []).map(w => weinZeile(w, noteRechts(w.note), `${datum(w.getrunken[w.getrunken.length - 1])} · ${w.region || ''}`)).join('');
   h += abend(true);
