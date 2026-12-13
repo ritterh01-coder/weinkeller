@@ -1,5 +1,5 @@
-// Weinkeller Offline-Speicher, Version 1486e00d6158
-const C = 'weinkeller-1486e00d6158';
+// Weinkeller Offline-Speicher, Version 65d2ca8ae46f
+const C = 'weinkeller-65d2ca8ae46f';
 const KERN = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'data.enc'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(KERN))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k))))); self.clients.claim(); });
