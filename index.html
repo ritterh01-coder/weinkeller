@@ -339,9 +339,9 @@ function keller() {
     if (offen) h += `<p class="small muted">Bei ${offen} ${offen === 1 ? 'Wein' : 'Weinen'} fehlt die Menge. Tipp auf + oder − unter dem Wein. Die Zahlen bleiben auf diesem iPhone.</p>`;
     const S = [['rang', 'Nach Rang'], ['trinken', 'Trinkreihenfolge']];
     h += `<div class="chips" style="margin-bottom:8px">${S.map(([id, l]) => `<button class="chip" data-aktion="ksort" data-sort="${id}" aria-pressed="${ksort === id}">${l}</button>`).join('')}</div>`;
-    const F = [['alle', 'Alle'], ['bereit', 'Trinkreif'], ['jetzt', 'Bald trinken'], ['lagern', 'Lagern'], ['weiss', 'Weiß'], ['schaum', 'Schaum'], ['rot', 'Rot']];
+    const F = [['alle', 'Alle'], ['kuehlschrank', 'Kühlschrank'], ['keller', 'Keller'], ['jetzt', 'Bald trinken'], ['lagern', 'Lagern'], ['weiss', 'Weiß'], ['schaum', 'Schaum'], ['rot', 'Rot']];
     h += `<div class="chips">${F.map(([id, l]) => `<button class="chip" data-filter="${id}" aria-pressed="${filter === id}">${l}</button>`).join('')}</div>`;
-    const passt = p => filter === 'alle' || (filter === 'bereit' ? p.reif !== 'lagern' : filter === 'lagern' || filter === 'jetzt' ? p.reif === filter : filter === 'weiss' ? p.farbe !== 'rot' && p.farbe !== 'schaum' : p.farbe === filter);
+    const passt = p => filter === 'alle' || (filter === 'kuehlschrank' || filter === 'keller' ? p.lagerort === filter : filter === 'bereit' ? p.reif !== 'lagern' : filter === 'lagern' || filter === 'jetzt' ? p.reif === filter : filter === 'weiss' ? p.farbe !== 'rot' && p.farbe !== 'schaum' : p.farbe === filter);
     const RB = {jetzt: 0, bereit: 1, lagern: 2};
     const sicht = pos.filter(passt).sort((a, b) => (a.m === 0) - (b.m === 0) || (a.kategorie === 'extra') - (b.kategorie === 'extra') ||
       (ksort === 'trinken' ? RB[a.reif] - RB[b.reif] : 0) || (b.rang || 0) - (a.rang || 0) || ((a.trinkfenster || {}).bis || 9999) - ((b.trinkfenster || {}).bis || 9999));
@@ -353,7 +353,7 @@ function keller() {
       const platz = p.kategorie === 'extra' || p.m === 0 ? '' : `${++nr}. `;
       const tf = p.trinkfenster || {};
       return `<div style="${p.m === 0 ? 'opacity:.45' : ''}">` + weinZeile(p, rechts, platz + [p.region, ANAME[p.ausbau]].filter(Boolean).join(' · '),
-        `<span class="small" style="color:${RF[p.reif][1]}">${RF[p.reif][0]}${tf.von || tf.bis ? ' · ' + (tf.von || '') + '–' + (tf.bis || '') : ''}</span>`) +
+        `<span class="small" style="color:${RF[p.reif][1]}">${p.lagerort === 'kuehlschrank' ? '<span style="color:var(--gold)">Kühlschrank</span> · ' : ''}${RF[p.reif][0]}${tf.von || tf.bis ? ' · ' + (tf.von || '') + '–' + (tf.bis || '') : ''}</span>`) +
         `<div class="row" style="justify-content:flex-end;align-items:center;gap:10px;margin:-4px 0 10px">
           <button class="chip" data-aktion="menge" data-id="${esc(p.wein_id)}" data-d="-1" aria-label="eine Flasche weniger">−</button>
           <span class="small" style="min-width:52px;text-align:center">${p.m == null ? '? Fl.' : p.m + ' Fl.'}</span>
