@@ -272,6 +272,13 @@ $('tabs').addEventListener('click', ev => {
     zeigeTab('lokal'); zeigeLokalText(a);
   }
   else if (el.dataset.aktion === 'lokal-kopieren') kopiere(el);
+  else if (el.dataset.aktion === 'ksort') { schreib(SKEY, el.dataset.sort); const y = $('tabs').scrollTop; zeigeTab(tab); $('tabs').scrollTop = y; }
+  else if (el.dataset.aktion === 'menge') {
+    const m = mengenLokal(), p = ((D.keller || {}).positionen || []).find(x => x.wein_id === el.dataset.id); if (!p) return;
+    const alt = mengeVon(p); m[p.wein_id] = Math.max(0, (alt == null ? (+el.dataset.d > 0 ? 0 : 1) : alt) + +el.dataset.d);
+    schreib(MKEY, JSON.stringify(m)); const y = $('tabs').scrollTop; zeigeTab(tab); $('tabs').scrollTop = y;
+  }
+  else if (el.dataset.aktion === 'bestand') zeigeBestandText();
   else if (el.dataset.aktion === 'lokal-teilen') { const f = $('ln-feld'); if (f && navigator.share) navigator.share({text: f.value}).catch(() => {}); }
   else if (el.dataset.aktion === 'lokal-nochmal') { const a = lokalAnfragen().find(x => x.name === el.dataset.name); if (a) zeigeLokalText(a); }
   else if (el.dataset.aktion === 'land') geh('karte/' + encodeURIComponent(el.dataset.land));
@@ -294,30 +301,65 @@ const noteRechts = n => `<span class="zahl">${zahl(n)}<small>Note</small></span>
 const datum = s => s ? new Date(s + 'T12:00').toLocaleDateString('de-AT', {day: 'numeric', month: 'short'}) : '';
 const eins = x => Math.round(x * 10) / 10;
 
-/* Keller */
+/* Keller: Rang = eigene Note, sonst Prognose. Mengen pflegt Helmut am iPhone (localStorage), Bestand per Text an Claude */
+const MKEY = 'weinkeller-mengen', SKEY = 'weinkeller-keller-sort';
+const mengenLokal = () => { try { return JSON.parse(lies(MKEY) || '{}'); } catch (e) { return {}; } };
+const mengeVon = p => { const m = mengenLokal()[p.wein_id]; return m !== undefined ? m : p.menge; };
+function bestandText() {
+  const pos = (D.keller || {}).positionen || [];
+  return 'Kellerbestand aktualisieren (Mengen aus der App):\n' + pos.map(p => `${p.name}: ${mengeVon(p) == null ? '?' : mengeVon(p)}`).join('\n');
+}
+function zeigeBestandText() {
+  const box = $('ln-text'); if (!box) return; const t = bestandText();
+  box.hidden = false;
+  box.innerHTML = `<div class="label" style="color:var(--gold)">1. Text kopieren</div>
+    <textarea id="ln-feld" class="feld" readonly rows="6" style="resize:none;line-height:1.4">${esc(t)}</textarea>
+    <div class="row"><button class="btn" data-aktion="lokal-kopieren" style="flex:1">Kopieren</button>${navigator.share ? '<button class="btn ghost" data-aktion="lokal-teilen" style="flex:1">Teilen …</button>' : ''}</div>
+    <div class="label" style="color:var(--gold);margin-top:6px">2. Im Projekt einfügen und senden</div>
+    <a class="btn ghost" href="${esc(D.chat_link || 'https://claude.ai')}" target="_blank" rel="noopener">Claude-Projekt öffnen</a>`;
+  box.scrollIntoView({behavior: 'smooth', block: 'center'});
+}
 function keller() {
-  const k = D.keller || {positionen: [], zuletzt: []}, pos = k.positionen || [];
+  const k = D.keller || {positionen: [], zuletzt: []}, alle = k.positionen || [];
+  const ksort = lies(SKEY) || 'rang';
   const heute = new Date().toLocaleDateString('de-AT', {weekday: 'long', day: 'numeric', month: 'long'});
   let h = kopf(heute, 'Keller & Abend');
-  if (!pos.length) {
+  if (!alle.length) {
     h += `<div class="hero"><div class="kicker">Noch leer</div><div class="disp" style="font-size:26px">Dein Bestand fehlt noch</div>
-      <p>Schick mir im Chat Fotos deiner Regale und schreib die Menge pro Wein dazu. Ich lege jede Flasche mit Trinkfenster an. Ab dann warnt dich diese Seite, wenn eine Flasche geöffnet werden sollte.</p></div>`;
+      <p>Schick mir im Chat Fotos deiner Flaschen. Ich lege jede mit Trinkfenster und Prognose an.</p></div>`;
   } else {
-    const jetzt = pos.filter(p => p.reif === 'jetzt'), summe = l => l.reduce((s, p) => s + (p.menge || 0), 0);
-    if (jetzt.length) {
-      const p = jetzt[0];
-      h += `<div class="hero"><div class="kicker">Jetzt öffnen</div><div class="disp" style="font-size:25px">${esc(p.name)}</div>
-        <p>Trinkfenster bis ${esc(p.trinkfenster.bis)}. Noch ${p.menge} ${p.menge === 1 ? 'Flasche' : 'Flaschen'}.${jetzt.length > 1 ? ` Dazu ${jetzt.length - 1} weitere.` : ''}</p>
-        ${p.seite ? `<div><button class="btn" data-seite="${esc(p.seite)}">Details</button></div>` : ''}</div>`;
+    const pos = alle.map(p => ({...p, m: mengeVon(p)})), da = pos.filter(p => p.m !== 0);
+    const summe = l => l.reduce((s, p) => s + (p.m || 0), 0), offen = pos.filter(p => p.m == null).length;
+    const naechst = da.filter(p => p.reif === 'jetzt' && p.kategorie !== 'extra' && p.rang != null).sort((a, b) => b.rang - a.rang)[0];
+    if (naechst) {
+      h += `<div class="hero"><div class="kicker">Als Nächstes öffnen</div><div class="disp" style="font-size:25px">${esc(naechst.name)}</div>
+        <p>Höchster Rang unter den Flaschen, deren Trinkfenster ${esc(naechst.trinkfenster.bis)} endet (${naechst.rang_quelle === 'note' ? 'deine Note' : 'Prognose'} ${zahl(naechst.rang)}).</p></div>`;
     }
-    h += `<div class="grid3"><div class="kpi"><b>${k.flaschen}</b><span>Flaschen</span></div><div class="kpi"><b>${summe(pos.filter(p => p.reif !== 'lagern'))}</b><span>trinkreif</span></div><div class="kpi"><b>${summe(pos.filter(p => p.farbe !== 'rot'))}:${summe(pos.filter(p => p.farbe === 'rot'))}</b><span>Weiß : Rot</span></div></div>`;
-    const F = [['alle', 'Alle'], ['bereit', 'Trinkreif'], ['weiss', 'Weiß'], ['rot', 'Rot'], ['lagern', 'Lagern']];
+    h += `<div class="grid3"><div class="kpi"><b>${summe(pos)}${offen ? '<small style="font-size:13px">+?</small>' : ''}</b><span>Flaschen</span></div><div class="kpi"><b>${da.length}</b><span>Weine</span></div><div class="kpi"><b>${da.filter(p => p.reif === 'jetzt').length}</b><span>bald trinken</span></div></div>`;
+    if (offen) h += `<p class="small muted">Bei ${offen} ${offen === 1 ? 'Wein' : 'Weinen'} fehlt die Menge. Tipp auf + oder − unter dem Wein. Die Zahlen bleiben auf diesem iPhone.</p>`;
+    const S = [['rang', 'Nach Rang'], ['trinken', 'Trinkreihenfolge']];
+    h += `<div class="chips" style="margin-bottom:8px">${S.map(([id, l]) => `<button class="chip" data-aktion="ksort" data-sort="${id}" aria-pressed="${ksort === id}">${l}</button>`).join('')}</div>`;
+    const F = [['alle', 'Alle'], ['bereit', 'Trinkreif'], ['jetzt', 'Bald trinken'], ['lagern', 'Lagern'], ['weiss', 'Weiß'], ['schaum', 'Schaum'], ['rot', 'Rot']];
     h += `<div class="chips">${F.map(([id, l]) => `<button class="chip" data-filter="${id}" aria-pressed="${filter === id}">${l}</button>`).join('')}</div>`;
-    const sicht = pos.filter(p => filter === 'alle' || (filter === 'bereit' ? p.reif !== 'lagern' : filter === 'lagern' ? p.reif === 'lagern' : filter === 'rot' ? p.farbe === 'rot' : p.farbe !== 'rot'));
-    const RF = {jetzt: ['jetzt öffnen', 'var(--red)'], bereit: ['trinkreif', 'var(--green)'], lagern: ['lagern', 'var(--muted)']};
-    h += sicht.map(p => weinZeile(p, `<span class="zahl">${p.menge}<small>Fl.</small></span>`, [p.region, ANAME[p.ausbau]].filter(Boolean).join(' · '),
-      `<span class="small" style="color:${RF[p.reif][1]}">${RF[p.reif][0]}${p.trinkfenster && p.trinkfenster.bis ? ' · bis ' + p.trinkfenster.bis : ''}</span>`)).join('')
-      || '<p class="small muted">Nichts in diesem Filter.</p>';
+    const passt = p => filter === 'alle' || (filter === 'bereit' ? p.reif !== 'lagern' : filter === 'lagern' || filter === 'jetzt' ? p.reif === filter : filter === 'weiss' ? p.farbe !== 'rot' && p.farbe !== 'schaum' : p.farbe === filter);
+    const RB = {jetzt: 0, bereit: 1, lagern: 2};
+    const sicht = pos.filter(passt).sort((a, b) => (a.m === 0) - (b.m === 0) || (a.kategorie === 'extra') - (b.kategorie === 'extra') ||
+      (ksort === 'trinken' ? RB[a.reif] - RB[b.reif] : 0) || (b.rang || 0) - (a.rang || 0) || ((a.trinkfenster || {}).bis || 9999) - ((b.trinkfenster || {}).bis || 9999));
+    const RF = {jetzt: ['bald trinken', 'var(--red)'], bereit: ['trinkreif', 'var(--green)'], lagern: ['lagern', 'var(--muted)']};
+    let nr = 0;
+    h += sicht.map(p => {
+      const rechts = p.kategorie === 'extra' ? `<span class="zahl" style="font-size:15px">extra<small>süß/Likör</small></span>`
+        : `<span class="zahl">${zahl(p.rang)}<small>${p.rang_quelle === 'note' ? 'Note' : 'Prognose'}</small></span>`;
+      const platz = p.kategorie === 'extra' || p.m === 0 ? '' : `${++nr}. `;
+      const tf = p.trinkfenster || {};
+      return `<div style="${p.m === 0 ? 'opacity:.45' : ''}">` + weinZeile(p, rechts, platz + [p.region, ANAME[p.ausbau]].filter(Boolean).join(' · '),
+        `<span class="small" style="color:${RF[p.reif][1]}">${RF[p.reif][0]}${tf.von || tf.bis ? ' · ' + (tf.von || '') + '–' + (tf.bis || '') : ''}</span>`) +
+        `<div class="row" style="justify-content:flex-end;align-items:center;gap:10px;margin:-4px 0 10px">
+          <button class="chip" data-aktion="menge" data-id="${esc(p.wein_id)}" data-d="-1" aria-label="eine Flasche weniger">−</button>
+          <span class="small" style="min-width:52px;text-align:center">${p.m == null ? '? Fl.' : p.m + ' Fl.'}</span>
+          <button class="chip" data-aktion="menge" data-id="${esc(p.wein_id)}" data-d="1" aria-label="eine Flasche mehr">+</button></div></div>`;
+    }).join('') || '<p class="small muted">Nichts in diesem Filter.</p>';
+    h += `<div class="row" style="margin-top:6px"><button class="btn ghost" data-aktion="bestand" style="flex:1">Bestand an Claude schicken</button></div><div id="ln-text" class="card" style="padding:0;background:transparent;margin-top:10px" hidden></div>`;
   }
   h += `<h2>Zuletzt getrunken</h2>` + (k.zuletzt || []).map(w => weinZeile(w, noteRechts(w.note), `${datum(w.getrunken[w.getrunken.length - 1])} · ${w.region || ''}`)).join('');
   h += abend(true);
