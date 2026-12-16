@@ -122,7 +122,9 @@ h2{margin:10px 0 0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;c
 .karte .blase{cursor:pointer}.karte .faden{stroke:rgba(239,233,220,.45)}
 .karte.welt{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;aspect-ratio:4/3;position:relative;scrollbar-width:none}
 .karte.welt::-webkit-scrollbar{display:none}.karte.welt svg{max-width:none}
-.kartenbox{position:relative}.kartenbox .europa{position:absolute;right:8px;top:8px;z-index:2;font:600 12px var(--body);color:var(--cream);background:rgba(20,25,23,.82);border:1px solid #3a443d;border-radius:14px;padding:5px 10px}
+.kartenbox{position:relative}.karte.welt{touch-action:pan-x pan-y}
+.kartenbox .zoom{position:absolute;right:8px;bottom:8px;z-index:2;display:flex;flex-direction:column;gap:6px}
+.kartenbox .zoom button{width:34px;height:34px;font:600 20px/1 var(--body);color:var(--cream);background:rgba(20,25,23,.82);border:1px solid #3a443d;border-radius:17px;padding:0}.kartenbox .europa{position:absolute;right:8px;top:8px;z-index:2;font:600 12px var(--body);color:var(--cream);background:rgba(20,25,23,.82);border:1px solid #3a443d;border-radius:14px;padding:5px 10px}
 .karte .lname text{fill:var(--cream);font-family:var(--body);font-weight:600;text-anchor:middle;paint-order:stroke;stroke:#141a17;stroke-width:3px;pointer-events:none}
 #erfassen{position:fixed;z-index:6;right:16px;bottom:calc(76px + var(--bot));height:52px;padding:0 18px 0 14px;border-radius:26px;border:0;
   background:var(--gold);color:var(--bg);font:700 15px var(--body);display:flex;align-items:center;gap:8px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
@@ -246,9 +248,49 @@ function zeigeTab(t) {
   $('tabs').scrollTop = 0; document.title = 'Weinkeller'; ladeFotos($('tabs'));
   $('tabs').querySelectorAll('.karte.welt').forEach(el => zuEuropa(el, false));
 }
+/* Zoom: Breite des SVG ändern, Punkt (px, py) im Ausschnitt bleibt stehen. 100 % = ganze Welt, max. 4× Europa */
+function zoomKarte(el, faktor, px, py) {
+  const svg = el.querySelector('svg[data-fokus]'); if (!svg) return;
+  const basis = +svg.dataset.basis || parseFloat(svg.style.width), alt = svg.clientWidth;
+  if (px == null) { px = el.clientWidth / 2; py = el.clientHeight / 2; }
+  const neu = Math.min(basis * 4, Math.max(100, parseFloat(svg.style.width) * faktor));
+  svg.style.width = neu + '%';
+  const q = svg.clientWidth / alt; blasenGroesse(svg, neu / basis);
+  el.scrollLeft = (el.scrollLeft + px) * q - px; el.scrollTop = (el.scrollTop + py) * q - py;
+}
+/* Kreise und Namen wachsen beim Zoomen nur gedämpft mit, sonst bringt Hineinzoomen nichts */
+function blasenGroesse(svg, z) {
+  const f = z >= 1 ? Math.pow(z, -0.65) : Math.pow(z, -0.5);
+  // Kreise rücken mit kleinerem Radius näher an ihren echten Ort (data-o), Abstände bleiben überlappungsfrei
+  svg.querySelectorAll('.blase[data-o]').forEach(g => {
+    const c = g.querySelector('circle'), t = g.querySelector('text'), l = g.querySelector('line'), [ox, oy] = g.dataset.o.split(' ').map(Number);
+    if (!g.dataset.b) g.dataset.b = JSON.stringify({x: +c.getAttribute('cx'), y: +c.getAttribute('cy'), r: +c.getAttribute('r'), fs: t ? parseFloat(t.style.fontSize) : 0});
+    const b = JSON.parse(g.dataset.b), x = ox + (b.x - ox) * Math.min(1, f), y = oy + (b.y - oy) * Math.min(1, f);
+    c.setAttribute('cx', x.toFixed(2)); c.setAttribute('cy', y.toFixed(2)); c.setAttribute('r', (b.r * f).toFixed(2));
+    if (t) { t.setAttribute('x', x.toFixed(2)); t.setAttribute('y', (y + b.fs * f * 0.36).toFixed(2)); t.style.fontSize = (b.fs * f).toFixed(2) + 'px'; }
+    if (l) { l.setAttribute('x2', x.toFixed(2)); l.setAttribute('y2', y.toFixed(2)); l.style.display = Math.hypot(x - ox, y - oy) > b.r * f * 1.1 ? '' : 'none'; }
+  });
+  svg.querySelectorAll('.lname text').forEach(n => {
+    if (!n.dataset.fs) n.dataset.fs = parseFloat(n.style.fontSize);
+    n.style.fontSize = (n.dataset.fs * f).toFixed(2) + 'px';
+  });
+}
+function pinchZoom(el) {
+  let d0 = 0, mitte = null;
+  const abst = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  el.addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = abst(e.touches); const r = el.getBoundingClientRect();
+    mitte = [(e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top]; } }, {passive: true});
+  el.addEventListener('touchmove', e => { if (e.touches.length !== 2 || !d0) return; e.preventDefault();
+    const d = abst(e.touches); zoomKarte(el, d / d0, mitte[0], mitte[1]); d0 = d; }, {passive: false});
+  el.addEventListener('touchend', e => { if (e.touches.length < 2) d0 = 0; });
+  ['gesturestart', 'gesturechange'].forEach(t => el.addEventListener(t, e => e.preventDefault(), {passive: false}));
+}
 /* Weltkarte: Start auf Europa, Amerika/Australien per Wischen */
 function zuEuropa(el, sanft) {
   const svg = el.querySelector('svg[data-fokus]'); if (!svg) return;
+  if (!svg.dataset.basis) svg.dataset.basis = parseFloat(svg.style.width);
+  svg.style.width = svg.dataset.basis + '%'; blasenGroesse(svg, 1);
+  if (!el.dataset.pinch) { el.dataset.pinch = 1; pinchZoom(el); }
   const [fx, fy, fw, fh] = svg.dataset.fokus.split(' ').map(Number), vb = svg.viewBox.baseVal, s = svg.clientWidth / vb.width;
   el.scrollTo({left: (fx - vb.x) * s + (fw * s - el.clientWidth) / 2, top: (fy - vb.y) * s + (fh * s - el.clientHeight) / 2, behavior: sanft ? 'smooth' : 'auto'});
 }
@@ -295,6 +337,7 @@ $('tabs').addEventListener('click', ev => {
   else if (el.dataset.aktion === 'essen-claude') zeigeEssenText();
   else if (el.dataset.aktion === 'lokal-teilen') { const f = $('ln-feld'); if (f && navigator.share) navigator.share({text: f.value}).catch(() => {}); }
   else if (el.dataset.aktion === 'lokal-nochmal') { const a = lokalAnfragen().find(x => x.name === el.dataset.name); if (a) zeigeLokalText(a); }
+  else if (el.dataset.aktion === 'zoom') { const k = el.closest('.kartenbox').querySelector('.karte.welt'); if (k) zoomKarte(k, +el.dataset.f); }
   else if (el.dataset.aktion === 'europa') { const k = el.closest('.kartenbox').querySelector('.karte.welt'); if (k) zuEuropa(k, true); }
   else if (el.dataset.aktion === 'land') geh('karte/' + encodeURIComponent(el.dataset.land));
   else if (el.dataset.aktion === 'region') geh('karte/' + encodeURIComponent(el.dataset.land) + '/' + encodeURIComponent(el.dataset.region));
@@ -642,7 +685,7 @@ function karte() {
   let h = kopf(heute, 'Woher deine getrunkenen Weine kommen');
   h += `<div class="grid3"><div class="kpi"><b>${n}</b><span>Weine</span></div><div class="kpi"><b>${LL.length}</b><span>Länder</span></div><div class="kpi"><b>${reg}</b><span>Regionen</span></div></div>`;
   const welt = (H.karte || '').includes('data-fokus');
-  if (H.karte) h += `<div class="card"><div class="kartenbox">${welt ? '<button class="europa" data-aktion="europa">Europa</button>' : ''}<div class="karte${welt ? ' welt' : ''}">${H.karte}</div></div>${legende(fs)}<div class="small muted">Nur getrunkene Weine, der Keller steht im Keller-Tab. ${welt ? 'Wischen führt nach Amerika oder Australien. ' : ''}Tipp auf ein Land oder einen Kreis. Jeder Kreis ist eine Region und Weinart, die Zahl zeigt, wie viele Weine es sind.</div></div>`;
+  if (H.karte) h += `<div class="card"><div class="kartenbox">${welt ? '<button class="europa" data-aktion="europa">Europa</button><div class="zoom"><button data-aktion="zoom" data-f="1.6" aria-label="Hineinzoomen">+</button><button data-aktion="zoom" data-f="0.625" aria-label="Herauszoomen">−</button></div>' : ''}<div class="karte${welt ? ' welt' : ''}">${H.karte}</div></div>${legende(fs)}<div class="small muted">Nur getrunkene Weine, der Keller steht im Keller-Tab. ${welt ? 'Wischen führt nach Amerika oder Australien, zoomen mit zwei Fingern oder + und −. ' : ''}Tipp auf ein Land oder einen Kreis. Jeder Kreis ist eine Region und Weinart, die Zahl zeigt, wie viele Weine es sind.</div></div>`;
   const max = Math.max(1, ...LL.map(x => x.n));
   h += LL.map(x => `<button class="zeile" data-aktion="land" data-land="${esc(x.land)}"><span class="mitte">
       <span class="kopfz"><span class="lname2">${esc(x.land)}</span><b class="disp" style="font-size:24px">${x.n}</b><span class="muted small" style="width:38px;text-align:right">${Math.round(x.n / n * 100)} %</span></span>
