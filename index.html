@@ -120,9 +120,12 @@ h2{margin:10px 0 0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;c
 .karte .blase circle{stroke:#efe9dc}.karte .blase.weiss circle{fill:#d8c56b}.karte .blase.rot circle{fill:#c0485a}.karte .blase.rose circle{fill:#e39aa0}.karte .blase.schaum circle{fill:#9fb3c2}
 .karte .blase text{fill:#141917;font-family:var(--body);font-weight:700;text-anchor:middle;pointer-events:none}.karte .blase.rot text{fill:#fff}
 .karte .blase{cursor:pointer}.karte .faden{stroke:rgba(239,233,220,.45)}
-.karte.welt{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;aspect-ratio:4/3;position:relative;scrollbar-width:none}
-.karte.welt::-webkit-scrollbar{display:none}.karte.welt svg{max-width:none}
-.kartenbox{position:relative}.karte.welt{touch-action:pan-x pan-y}
+.karte.zoombar{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;aspect-ratio:4/3;position:relative;scrollbar-width:none}
+.karte.zoombar::-webkit-scrollbar{display:none}.karte.zoombar svg{max-width:none}
+.kartenbox{position:relative}.karte.zoombar{touch-action:pan-x pan-y}
+.karte .pins{display:none}.karte .pins-an .pins{display:inline}.karte .pins-an .blasen,.karte .pins-an .lname{display:none}
+.karte .pin{cursor:pointer}.karte .pin circle{stroke:#efe9dc}.karte .pin.weiss circle{fill:#d8c56b}.karte .pin.rot circle{fill:#c0485a}.karte .pin.rose circle{fill:#e39aa0}.karte .pin.schaum circle{fill:#9fb3c2}.karte .pin.misch circle{fill:#e3c58f}
+.karte .pin text{fill:var(--cream);font-family:var(--body);font-weight:600;paint-order:stroke;stroke:#141a17}
 .kartenbox .zoom{position:absolute;right:8px;bottom:8px;z-index:2;display:flex;flex-direction:column;gap:6px}
 .kartenbox .zoom button{width:34px;height:34px;font:600 20px/1 var(--body);color:var(--cream);background:rgba(20,25,23,.82);border:1px solid #3a443d;border-radius:17px;padding:0}.kartenbox .europa{position:absolute;right:8px;top:8px;z-index:2;font:600 12px var(--body);color:var(--cream);background:rgba(20,25,23,.82);border:1px solid #3a443d;border-radius:14px;padding:5px 10px}
 .karte .lname text{fill:var(--cream);font-family:var(--body);font-weight:600;text-anchor:middle;paint-order:stroke;stroke:#141a17;stroke-width:3px;pointer-events:none}
@@ -246,17 +249,62 @@ function zeigeTab(t) {
   document.querySelectorAll('nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === t));
   $('tabs').innerHTML = '<div class="tab">' + ({karte, keller, lokal, entdecken, profil})[t]() + '</div>';
   $('tabs').scrollTop = 0; document.title = 'Weinkeller'; ladeFotos($('tabs'));
-  $('tabs').querySelectorAll('.karte.welt').forEach(el => zuEuropa(el, false));
+  $('tabs').querySelectorAll('.karte.zoombar').forEach(initZoom);
 }
-/* Zoom: Breite des SVG ändern, Punkt (px, py) im Ausschnitt bleibt stehen. 100 % = ganze Welt, max. 4× Europa */
+/* Zoombare Karten (Welt und Länder): Breite des SVG ändern, der Punkt unter den Fingern bleibt stehen.
+   100 % = ganze Karte; Obergrenze 60 px je Karteneinheit (reicht, um Weingüter im selben Tal zu trennen).
+   Ab PIN_AB px je Einheit werden aus den Regionskreisen einzelne Weingut-Punkte mit Namen. */
+const PIN_AB = 3.2, PPU_MAX = 60;
+function initZoom(el) {
+  const svg = el.querySelector('svg'); if (!svg) return;
+  if (!svg.dataset.basis) svg.dataset.basis = parseFloat(svg.style.width) || 100;
+  if (!el.dataset.pinch) { el.dataset.pinch = 1; pinchZoom(el); }
+  if (svg.dataset.fokus) zuEuropa(el, false); else { svg.style.width = svg.dataset.basis + '%'; kartenDetail(svg); }
+}
 function zoomKarte(el, faktor, px, py) {
-  const svg = el.querySelector('svg[data-fokus]'); if (!svg) return;
-  const basis = +svg.dataset.basis || parseFloat(svg.style.width), alt = svg.clientWidth;
+  const svg = el.querySelector('svg'); if (!svg) return;
+  const alt = svg.clientWidth, vb = svg.viewBox.baseVal;
   if (px == null) { px = el.clientWidth / 2; py = el.clientHeight / 2; }
-  const neu = Math.min(basis * 4, Math.max(100, parseFloat(svg.style.width) * faktor));
+  const max = PPU_MAX * vb.width / el.clientWidth * 100;
+  const neu = Math.min(max, Math.max(100, parseFloat(svg.style.width) * faktor));
   svg.style.width = neu + '%';
-  const q = svg.clientWidth / alt; blasenGroesse(svg, neu / basis);
+  const q = svg.clientWidth / alt; kartenDetail(svg);
   el.scrollLeft = (el.scrollLeft + px) * q - px; el.scrollTop = (el.scrollTop + py) * q - py;
+}
+function kartenDetail(svg) {
+  const vb = svg.viewBox.baseVal, ppu = svg.clientWidth / vb.width;
+  const an = ppu >= PIN_AB && svg.querySelector('.pin');
+  svg.classList.toggle('pins-an', !!an);
+  if (an) pinsSetzen(svg, ppu); else blasenGroesse(svg, parseFloat(svg.style.width) / (+svg.dataset.basis || 100));
+}
+/* Weingut-Punkte: feste Bildschirmgröße, Namen rechts daneben; überlappende Namen werden ausgeblendet */
+function pinsSetzen(svg, ppu) {
+  const r = 5.5 / ppu, fs = 11.5 / ppu, belegt = [], gs = [...svg.querySelectorAll('.pin')];
+  // Weingüter im selben Ort (Koordinaten sind ortsgenau) auf dem Bildschirm auseinanderschieben
+  const P = gs.map(g => { const [x, y] = g.dataset.o.split(' ').map(Number); return {x, y}; }), soll = 15 / ppu;
+  for (let it = 0; it < 60; it++) { let bew = false;
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+      let dx = P[j].x - P[i].x, dy = P[j].y - P[i].y, d = Math.hypot(dx, dy);
+      if (d < soll) { if (d < 1e-6) { dx = Math.cos(j * 2.4); dy = Math.sin(j * 2.4); d = 1; } const m = (soll - d) / 2 / d;
+        P[i].x -= dx * m; P[i].y -= dy * m; P[j].x += dx * m; P[j].y += dy * m; bew = true; } }
+    if (!bew) break; }
+  P.forEach(q => belegt.push([q.x - r, q.y - r, q.x + r, q.y + r]));
+  const frei = box => belegt.every(o => box[2] < o[0] || box[0] > o[2] || box[3] < o[1] || box[1] > o[3]);
+  gs.forEach((g, i) => {
+    const {x, y} = P[i], c = g.querySelector('circle'), t = g.querySelector('text');
+    c.setAttribute('cx', x.toFixed(3)); c.setAttribute('cy', y.toFixed(3));
+    c.setAttribute('r', r.toFixed(3)); c.style.strokeWidth = (1.6 / ppu).toFixed(3) + 'px';
+    t.style.fontSize = fs.toFixed(3) + 'px'; t.style.strokeWidth = (3 / ppu).toFixed(3) + 'px';
+    const bw = t.textContent.length * fs * 0.55, a = r + 3 / ppu;
+    // Name rechts, links, oben oder unten vom Punkt – dort, wo nichts anderes liegt
+    const lagen = [[x + a, y + fs * 0.36, 'start', [x + a, y - fs * 0.7, x + a + bw, y + fs * 0.6]],
+                   [x - a, y + fs * 0.36, 'end', [x - a - bw, y - fs * 0.7, x - a, y + fs * 0.6]],
+                   [x, y - a - fs * 0.25, 'middle', [x - bw / 2, y - a - fs * 1.2, x + bw / 2, y - a]],
+                   [x, y + a + fs * 0.95, 'middle', [x - bw / 2, y + a, x + bw / 2, y + a + fs * 1.2]]];
+    const l = lagen.find(L => frei(L[3]));
+    t.style.display = l ? '' : 'none';
+    if (l) { t.setAttribute('x', l[0].toFixed(3)); t.setAttribute('y', l[1].toFixed(3)); t.style.textAnchor = l[2]; belegt.push(l[3]); }
+  });
 }
 /* Kreise und Namen wachsen beim Zoomen nur gedämpft mit, sonst bringt Hineinzoomen nichts */
 function blasenGroesse(svg, z) {
@@ -285,12 +333,11 @@ function pinchZoom(el) {
   el.addEventListener('touchend', e => { if (e.touches.length < 2) d0 = 0; });
   ['gesturestart', 'gesturechange'].forEach(t => el.addEventListener(t, e => e.preventDefault(), {passive: false}));
 }
-/* Weltkarte: Start auf Europa, Amerika/Australien per Wischen */
+/* Weltkarte: Start auf Europa, Amerika/Australien per Wischen; Länderkarte: zurück auf das ganze Land */
 function zuEuropa(el, sanft) {
-  const svg = el.querySelector('svg[data-fokus]'); if (!svg) return;
-  if (!svg.dataset.basis) svg.dataset.basis = parseFloat(svg.style.width);
-  svg.style.width = svg.dataset.basis + '%'; blasenGroesse(svg, 1);
-  if (!el.dataset.pinch) { el.dataset.pinch = 1; pinchZoom(el); }
+  const svg = el.querySelector('svg'); if (!svg) return;
+  svg.style.width = svg.dataset.basis + '%'; kartenDetail(svg);
+  if (!svg.dataset.fokus) { el.scrollTo({left: 0, top: 0, behavior: sanft ? 'smooth' : 'auto'}); return; }
   const [fx, fy, fw, fh] = svg.dataset.fokus.split(' ').map(Number), vb = svg.viewBox.baseVal, s = svg.clientWidth / vb.width;
   el.scrollTo({left: (fx - vb.x) * s + (fw * s - el.clientWidth) / 2, top: (fy - vb.y) * s + (fh * s - el.clientHeight) / 2, behavior: sanft ? 'smooth' : 'auto'});
 }
@@ -337,8 +384,8 @@ $('tabs').addEventListener('click', ev => {
   else if (el.dataset.aktion === 'essen-claude') zeigeEssenText();
   else if (el.dataset.aktion === 'lokal-teilen') { const f = $('ln-feld'); if (f && navigator.share) navigator.share({text: f.value}).catch(() => {}); }
   else if (el.dataset.aktion === 'lokal-nochmal') { const a = lokalAnfragen().find(x => x.name === el.dataset.name); if (a) zeigeLokalText(a); }
-  else if (el.dataset.aktion === 'zoom') { const k = el.closest('.kartenbox').querySelector('.karte.welt'); if (k) zoomKarte(k, +el.dataset.f); }
-  else if (el.dataset.aktion === 'europa') { const k = el.closest('.kartenbox').querySelector('.karte.welt'); if (k) zuEuropa(k, true); }
+  else if (el.dataset.aktion === 'zoom') { const k = el.closest('.kartenbox').querySelector('.karte.zoombar'); if (k) zoomKarte(k, +el.dataset.f); }
+  else if (el.dataset.aktion === 'europa') { const k = el.closest('.kartenbox').querySelector('.karte.zoombar'); if (k) zuEuropa(k, true); }
   else if (el.dataset.aktion === 'land') geh('karte/' + encodeURIComponent(el.dataset.land));
   else if (el.dataset.aktion === 'region') geh('karte/' + encodeURIComponent(el.dataset.land) + '/' + encodeURIComponent(el.dataset.region));
   else if (el.dataset.aktion === 'kopieren') {
@@ -685,7 +732,7 @@ function karte() {
   let h = kopf(heute, 'Woher deine getrunkenen Weine kommen');
   h += `<div class="grid3"><div class="kpi"><b>${n}</b><span>Weine</span></div><div class="kpi"><b>${LL.length}</b><span>Länder</span></div><div class="kpi"><b>${reg}</b><span>Regionen</span></div></div>`;
   const welt = (H.karte || '').includes('data-fokus');
-  if (H.karte) h += `<div class="card"><div class="kartenbox">${welt ? '<button class="europa" data-aktion="europa">Europa</button><div class="zoom"><button data-aktion="zoom" data-f="1.6" aria-label="Hineinzoomen">+</button><button data-aktion="zoom" data-f="0.625" aria-label="Herauszoomen">−</button></div>' : ''}<div class="karte${welt ? ' welt' : ''}">${H.karte}</div></div>${legende(fs)}<div class="small muted">Nur getrunkene Weine, der Keller steht im Keller-Tab. ${welt ? 'Wischen führt nach Amerika oder Australien, zoomen mit zwei Fingern oder + und −. ' : ''}Tipp auf ein Land oder einen Kreis. Jeder Kreis ist eine Region und Weinart, die Zahl zeigt, wie viele Weine es sind.</div></div>`;
+  if (H.karte) h += `<div class="card"><div class="kartenbox">${welt ? '<button class="europa" data-aktion="europa">Europa</button>' + ZOOMKN : ''}<div class="karte${welt ? ' welt zoombar' : ''}">${H.karte}</div></div>${legende(fs)}<div class="small muted">Nur getrunkene Weine, der Keller steht im Keller-Tab. ${welt ? 'Wischen führt nach Amerika oder Australien, zoomen mit zwei Fingern oder + und −, ganz nah erscheinen die einzelnen Weingüter. ' : ''}Tipp auf ein Land oder einen Kreis. Jeder Kreis ist eine Region und Weinart, die Zahl zeigt, wie viele Weine es sind.</div></div>`;
   const max = Math.max(1, ...LL.map(x => x.n));
   h += LL.map(x => `<button class="zeile" data-aktion="land" data-land="${esc(x.land)}"><span class="mitte">
       <span class="kopfz"><span class="lname2">${esc(x.land)}</span><b class="disp" style="font-size:24px">${x.n}</b><span class="muted small" style="width:38px;text-align:right">${Math.round(x.n / n * 100)} %</span></span>
@@ -695,9 +742,10 @@ function karte() {
   h += `<button class="btn ghost" data-seite="sammlung" style="align-self:stretch">Ganze Sammlung öffnen</button>`;
   return h;
 }
+const ZOOMKN = '<div class="zoom"><button data-aktion="zoom" data-f="1.6" aria-label="Hineinzoomen">+</button><button data-aktion="zoom" data-f="0.625" aria-label="Herauszoomen">−</button></div>';
 function karteLand(L) {
   let h = zurueckChip('Europa', 'karte') + kopf('Land', esc(L.land), `${L.n} Weine · ${L.regionen.length} Regionen${L.benotet ? ' · ' + notenText(L) : ''}`);
-  if (L.karte) h += `<div class="card"><div class="karte">${L.karte}</div>${legende(L.farben)}<div class="small muted">Tipp auf einen Kreis oder eine Region unten.</div></div>`;
+  if (L.karte) h += `<div class="card"><div class="kartenbox"><button class="europa" data-aktion="europa">Ganzes Land</button>${ZOOMKN}<div class="karte zoombar">${L.karte}</div></div>${legende(L.farben)}<div class="small muted">Zoomen mit zwei Fingern oder + und −, ganz nah erscheinen die einzelnen Weingüter. Tipp auf einen Kreis, ein Weingut oder eine Region unten.</div></div>`;
   h += `<h2>Regionen</h2>` + L.regionen.map(R => `<button class="zeile" data-aktion="region" data-land="${esc(L.land)}" data-region="${esc(R.name)}"><span class="mitte">
       <span class="kopfz"><span class="lname2" style="font-size:21px">${esc(R.name)}</span><b class="disp" style="font-size:22px">${R.n}</b></span>
       <span class="small muted">${[farbText(R.farben), notenText(R)].filter(Boolean).join(' · ')}</span>
