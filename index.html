@@ -120,6 +120,9 @@ h2{margin:10px 0 0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;c
 .karte .blase circle{stroke:#efe9dc}.karte .blase.weiss circle{fill:#d8c56b}.karte .blase.rot circle{fill:#c0485a}.karte .blase.rose circle{fill:#e39aa0}.karte .blase.schaum circle{fill:#9fb3c2}
 .karte .blase text{fill:#141917;font-family:var(--body);font-weight:700;text-anchor:middle;pointer-events:none}.karte .blase.rot text{fill:#fff}
 .karte .blase{cursor:pointer}.karte .faden{stroke:rgba(239,233,220,.45)}
+.karte.welt{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;aspect-ratio:4/3;position:relative;scrollbar-width:none}
+.karte.welt::-webkit-scrollbar{display:none}.karte.welt svg{max-width:none}
+.kartenbox{position:relative}.kartenbox .europa{position:absolute;right:8px;top:8px;z-index:2;font:600 12px var(--body);color:var(--cream);background:rgba(20,25,23,.82);border:1px solid #3a443d;border-radius:14px;padding:5px 10px}
 .karte .lname text{fill:var(--cream);font-family:var(--body);font-weight:600;text-anchor:middle;paint-order:stroke;stroke:#141a17;stroke-width:3px;pointer-events:none}
 #erfassen{position:fixed;z-index:6;right:16px;bottom:calc(76px + var(--bot));height:52px;padding:0 18px 0 14px;border-radius:26px;border:0;
   background:var(--gold);color:var(--bg);font:700 15px var(--body);display:flex;align-items:center;gap:8px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
@@ -241,6 +244,13 @@ function zeigeTab(t) {
   document.querySelectorAll('nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === t));
   $('tabs').innerHTML = '<div class="tab">' + ({karte, keller, lokal, entdecken, profil})[t]() + '</div>';
   $('tabs').scrollTop = 0; document.title = 'Weinkeller'; ladeFotos($('tabs'));
+  $('tabs').querySelectorAll('.karte.welt').forEach(el => zuEuropa(el, false));
+}
+/* Weltkarte: Start auf Europa, Amerika/Australien per Wischen */
+function zuEuropa(el, sanft) {
+  const svg = el.querySelector('svg[data-fokus]'); if (!svg) return;
+  const [fx, fy, fw, fh] = svg.dataset.fokus.split(' ').map(Number), vb = svg.viewBox.baseVal, s = svg.clientWidth / vb.width;
+  el.scrollTo({left: (fx - vb.x) * s + (fw * s - el.clientWidth) / 2, top: (fy - vb.y) * s + (fh * s - el.clientHeight) / 2, behavior: sanft ? 'smooth' : 'auto'});
 }
 function zeigeSeite(key) {
   if (!paket.seiten[key]) { history.replaceState(null, '', '#/karte'); return route(); }
@@ -285,6 +295,7 @@ $('tabs').addEventListener('click', ev => {
   else if (el.dataset.aktion === 'essen-claude') zeigeEssenText();
   else if (el.dataset.aktion === 'lokal-teilen') { const f = $('ln-feld'); if (f && navigator.share) navigator.share({text: f.value}).catch(() => {}); }
   else if (el.dataset.aktion === 'lokal-nochmal') { const a = lokalAnfragen().find(x => x.name === el.dataset.name); if (a) zeigeLokalText(a); }
+  else if (el.dataset.aktion === 'europa') { const k = el.closest('.kartenbox').querySelector('.karte.welt'); if (k) zuEuropa(k, true); }
   else if (el.dataset.aktion === 'land') geh('karte/' + encodeURIComponent(el.dataset.land));
   else if (el.dataset.aktion === 'region') geh('karte/' + encodeURIComponent(el.dataset.land) + '/' + encodeURIComponent(el.dataset.region));
   else if (el.dataset.aktion === 'kopieren') {
@@ -618,7 +629,7 @@ const zurueckChip = (txt, eltern) => `<button class="chip zurueckchip" data-pfad
 const pfeil = '<svg class="pfeil" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
 const farbText = f => ['weiss', 'rose', 'rot', 'schaum'].filter(x => f[x]).map(x => `${f[x]} ${KN[x]}`).join(' · ');
 const notenText = x => x.benotet ? `Ø-Note <b style="color:var(--cream)">${zahl(x.schnitt)}</b>` : '';
-function alleWeine() { const m = {}; ((D.herkunft || {}).laender || []).forEach(L => L.regionen.forEach(R => R.weine.forEach(w => { m[w.id] = Object.assign({land: L.land, reg: R.name}, w); }))); return m; }
+function alleWeine() { const H = D.herkunft || {}; if (H.alle) return H.alle; const m = {}; (H.laender || []).forEach(L => L.regionen.forEach(R => R.weine.forEach(w => { m[w.id] = Object.assign({land: L.land, reg: R.name, karte: true}, w); }))); return m; }
 
 function karte() {
   const H = D.herkunft || {laender: []}, LL = H.laender || [];
@@ -628,9 +639,10 @@ function karte() {
   const heute = new Date().toLocaleDateString('de-AT', {weekday: 'long', day: 'numeric', month: 'long'});
   const n = LL.reduce((s, x) => s + x.n, 0), reg = LL.reduce((s, x) => s + x.regionen.length, 0);
   const fs = {}; LL.forEach(x => Object.keys(x.farben).forEach(k => fs[k] = (fs[k] || 0) + x.farben[k]));
-  let h = kopf(heute, 'Woher deine Weine kommen');
+  let h = kopf(heute, 'Woher deine getrunkenen Weine kommen');
   h += `<div class="grid3"><div class="kpi"><b>${n}</b><span>Weine</span></div><div class="kpi"><b>${LL.length}</b><span>Länder</span></div><div class="kpi"><b>${reg}</b><span>Regionen</span></div></div>`;
-  if (H.karte) h += `<div class="card"><div class="karte">${H.karte}</div>${legende(fs)}<div class="small muted">Tipp auf ein Land oder einen Kreis. Jeder Kreis ist eine Region und Weinart, die Zahl zeigt, wie viele Weine es sind.</div></div>`;
+  const welt = (H.karte || '').includes('data-fokus');
+  if (H.karte) h += `<div class="card"><div class="kartenbox">${welt ? '<button class="europa" data-aktion="europa">Europa</button>' : ''}<div class="karte${welt ? ' welt' : ''}">${H.karte}</div></div>${legende(fs)}<div class="small muted">Nur getrunkene Weine, der Keller steht im Keller-Tab. ${welt ? 'Wischen führt nach Amerika oder Australien. ' : ''}Tipp auf ein Land oder einen Kreis. Jeder Kreis ist eine Region und Weinart, die Zahl zeigt, wie viele Weine es sind.</div></div>`;
   const max = Math.max(1, ...LL.map(x => x.n));
   h += LL.map(x => `<button class="zeile" data-aktion="land" data-land="${esc(x.land)}"><span class="mitte">
       <span class="kopfz"><span class="lname2">${esc(x.land)}</span><b class="disp" style="font-size:24px">${x.n}</b><span class="muted small" style="width:38px;text-align:right">${Math.round(x.n / n * 100)} %</span></span>
@@ -664,7 +676,7 @@ function zeigeWein(id) {
   tab = 'karte';
   document.querySelectorAll('nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === 'karte'));
   $('blatt').hidden = true; $('seite').srcdoc = ''; $('erfassen').style.display = '';
-  let h = zurueckChip(w.reg, 'karte/' + encodeURIComponent(w.land) + '/' + encodeURIComponent(w.reg));
+  let h = w.karte === false ? zurueckChip('Keller', 'keller') : zurueckChip(w.reg, 'karte/' + encodeURIComponent(w.land) + '/' + encodeURIComponent(w.reg));
   if ((w.fotos || []).length) h += `<div class="fotos">${w.fotos.map(f => `<div class="fotobox"><img data-foto="${esc(f)}" alt="Etikett"></div>`).join('')}</div>`
     + (w.fotos.length > 1 ? `<div class="small muted" style="text-align:center;margin-top:-6px">Wischen für das zweite Foto</div>` : '');
   else h += `<div class="leer"><p class="small soft">Zu diesem Wein ist kein Foto gespeichert.</p></div>`;
